@@ -16,6 +16,12 @@ pnpm dev
 
 Run `pnpm run ready` from `react/` for formatting, linting, type checking, tests and a production build.
 
+## GitHub Actions
+
+**Ready** runs on pull requests and pushes to `main`, and can also be run manually. It installs the locked dependencies and runs the React readiness checks without changing files.
+
+**Format** is manual-only. Select a trusted repository branch in Actions, then run it to format tracked files in `react/`, verify them, and commit changes to that branch if necessary. It uses the workflow token, respects branch protections, and never force-pushes. Run **Ready** on the resulting commit if GitHub does not automatically trigger checks for the bot's push. The manual workflows become available once their definitions are on the default branch.
+
 ## Experiments
 
 Keep each experiment and its variations, fixtures, styles and notes together in `react/src/experiments/`. Register routes in `react/src/router.tsx` as needed. The initial counter is a toolchain smoke example, not a requirement for future experiments.
