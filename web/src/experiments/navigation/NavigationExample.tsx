@@ -33,6 +33,7 @@ export function NavigationIndex() {
         <Link to="/experiments/navigation/stack-tabs">Tabs within stack</Link>
         <Link to="/experiments/navigation/nested">Combined navigators</Link>
         <Link to="/experiments/navigation/headless/overview">Custom headless composition</Link>
+        <Link to="/experiments/navigation/screens/app/feed">Screen boundaries</Link>
       </div>
     </main>
   );
