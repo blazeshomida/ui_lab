@@ -201,7 +201,7 @@ function LifecycleProbe({ name }: { name: string }) {
 
   useEffect(() => {
     logLifecycle(`${name} ${active ? "activated" : "deactivated"}`);
-    if (!active) return;
+    if (!active) return () => {};
     const timer = setInterval(() => setTicks((value) => value + 1), 1000);
     return () => clearInterval(timer);
   }, [active, name]);

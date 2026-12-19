@@ -49,8 +49,8 @@ describe("screen restoration key", () => {
   it("uses the history entry key, then the href when no key exists", async () => {
     const instance = await loaded(`${screens}/app/feed`);
     const location = instance.state.location;
-    expect(location.state.__TSR_key).toEqual(expect.any(String));
-    expect(screenRestorationKey(location)).toBe(location.state.__TSR_key);
+    expect(location.state["__TSR_key"]).toEqual(expect.any(String));
+    expect(screenRestorationKey(location)).toBe(location.state["__TSR_key"]);
     expect(screenRestorationKey({ ...location, state: { __TSR_index: 0 } })).toBe(location.href);
   });
 
@@ -67,7 +67,7 @@ describe("screen restoration key", () => {
 
     for (const action of ["push", "replace", "reset", { popTo: "" }] as const) {
       const state = { ...popped.state, uiLabStack: stackIntent(region, "source-key", action) };
-      expect(screenRestorationKey({ ...popped, state })).toBe(popped.state.__TSR_key);
+      expect(screenRestorationKey({ ...popped, state })).toBe(popped.state["__TSR_key"]);
     }
   });
 });

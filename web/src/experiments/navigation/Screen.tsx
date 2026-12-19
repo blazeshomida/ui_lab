@@ -14,13 +14,14 @@ import { screenIdentityKey, setupScreenFocus } from "./screenLifecycle";
  *
  * Render it from the route component of the screen it represents.
  */
-function ScreenRoot({ className, children, ...props }: ComponentProps<"section">) {
+export function Screen({ className, children, ...props }: ComponentProps<"section">) {
   const router = useRouter();
   const match = useMatch({
     strict: false,
     select: (value) => ({ routeId: value.routeId, pathname: value.pathname }),
   });
-  if (!match) throw new Error("Screen requires a route match");
+  // Like useNavigator, narrow the non-strict match before using its route ID.
+  if (!match?.routeId) throw new Error("Screen requires a route match");
   const { routeId, pathname } = match;
   const identity = useMemo(() => ({ routeId, pathname }), [routeId, pathname]);
   useEffect(() => {
@@ -64,8 +65,6 @@ function ScreenFooter({ className, ...props }: ComponentProps<"footer">) {
   return <footer {...props} className={className ? `screen-footer ${className}` : "screen-footer"} />;
 }
 
-export const Screen = Object.assign(ScreenRoot, {
-  Header: ScreenHeader,
-  Content: ScreenContent,
-  Footer: ScreenFooter,
-});
+Screen.Header = ScreenHeader;
+Screen.Content = ScreenContent;
+Screen.Footer = ScreenFooter;

@@ -54,7 +54,7 @@ function readPopTarget(intent: unknown): string | undefined {
  * scroll and focus it had when it was left.
  */
 export function screenRestorationKey(location: ParsedLocation): string {
-  return readPopTarget(location.state.uiLabStack) ?? location.state.__TSR_key ?? location.href;
+  return readPopTarget(location.state.uiLabStack) ?? location.state["__TSR_key"] ?? location.href;
 }
 
 /** Path from a screen element to a focused descendant, as child indices. */
