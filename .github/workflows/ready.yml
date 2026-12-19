@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 10
     defaults:
       run:
-        working-directory: react
+        working-directory: web
 
     steps:
       - name: Checkout
@@ -30,7 +30,7 @@ jobs:
       - name: Setup Vite+
         uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
         with:
-          working-directory: react
+          working-directory: web
           version-file: pnpm-workspace.yaml
           node-version: "24"
           cache: true

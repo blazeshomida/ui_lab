@@ -2,12 +2,12 @@
 
 ## Project and boundaries
 
-UI Lab is an independent playground for general UI, interaction, motion and visualization experiments. The initial SPA is in `react/`; keep it client-side and deployment-agnostic. Do not assume experiments must become reusable components or impose one design system on them.
+UI Lab is an independent playground for general UI, interaction, motion and visualization experiments. The initial SPA is in `web/`; keep it client-side and deployment-agnostic. Do not assume experiments must become reusable components or impose one design system on them.
 
-- `react/src/experiments/` owns independent experiments, variations, fixtures, styles and tests. Keep implementation details local.
-- `react/src/router.tsx` owns code-based route definitions. Avoid a registration framework until actual experiments justify it.
-- `react/src/index.css` and `react/components.json` own Tailwind and the initial shadcn theme. Base UI primitives are optional for experiments.
-- `react/vite.config.ts` composes configuration owned by `react/tooling/`. Preserve the generator's minimal Vite+ compatibility catalog and override, strict TypeScript and stable Babel React Compiler in inference mode.
+- `web/src/experiments/` owns independent experiments, variations, fixtures, styles and tests. Keep implementation details local.
+- `web/src/router.tsx` owns code-based route definitions. Avoid a registration framework until actual experiments justify it.
+- `web/src/index.css` and `web/components.json` own Tailwind and the initial shadcn theme. Base UI primitives are optional for experiments.
+- `web/vite.config.ts` composes configuration owned by `web/tooling/`. Preserve the generator's minimal Vite+ compatibility catalog and override, strict TypeScript and stable Babel React Compiler in inference mode.
 - Keep generated dependencies, build output and coverage out of Git. Do not commit private datasets, credentials or local environment files.
 
 ## Shared engineering guidance
@@ -24,7 +24,7 @@ Read relevant `skills/<name>/SKILL.md` entrypoints and pertinent references from
 
 ## Commands
 
-From `react/`, use the declared pnpm version and Node 24.
+From `web/`, use the declared pnpm version and Node 24.
 
 | Task | Command |
 | --- | --- |
