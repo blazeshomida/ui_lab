@@ -16,14 +16,22 @@ def scroll_position(page: Page) -> float:
 
 
 def restored(page: Page, position: float) -> None:
+    # A shorter destination can only restore up to its current scroll maximum.
     try:
         page.wait_for_function(
-            "(position) => Math.abs(document.querySelector('[data-screen-content]').scrollTop - position) <= 2",
+            """(position) => {
+                const element = document.querySelector('[data-screen-content]');
+                const maximum = element.scrollHeight - element.clientHeight;
+                return Math.abs(element.scrollTop - Math.min(position, maximum)) <= 2;
+            }""",
             arg=position,
             timeout=5000,
         )
     except PlaywrightTimeout:
-        print(f"Expected scroll {position}, actual {scroll_position(page)}", flush=True)
+        maximum = page.locator("[data-screen-content]").evaluate(
+            "(element) => element.scrollHeight - element.clientHeight"
+        )
+        print(f"Expected scroll {position}, actual {scroll_position(page)}, max {maximum}", flush=True)
         print(page.evaluate("({state: history.state, focus: document.activeElement?.textContent, href: location.href})"), flush=True)
         raise
 
@@ -48,6 +56,7 @@ def verify(page: Page) -> None:
     """)
     page.goto(BASE + SCREENS + "/app/feed")
     heading(page, "Feed")
+    page.evaluate("document.fonts.ready")
     post = page.get_by_role("link", name="Post 20", exact=False)
     list_position = click_from_scroll(page, post)
     heading(page, "Post 20")
