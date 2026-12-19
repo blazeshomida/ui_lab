@@ -1,7 +1,7 @@
 """Run isolated navigation smoke tests against the built SPA on localhost."""
 import os
 
-from playwright.sync_api import Page, expect, sync_playwright
+from playwright.sync_api import Page, TimeoutError as PlaywrightTimeout, expect, sync_playwright
 
 BASE = os.environ.get("UI_LAB_URL", "http://127.0.0.1:4175")
 SCREENS = "/experiments/navigation/screens"
@@ -16,10 +16,16 @@ def scroll_position(page: Page) -> float:
 
 
 def restored(page: Page, position: float) -> None:
-    page.wait_for_function(
-        "(position) => Math.abs(document.querySelector('[data-screen-content]').scrollTop - position) <= 2",
-        arg=position,
-    )
+    try:
+        page.wait_for_function(
+            "(position) => Math.abs(document.querySelector('[data-screen-content]').scrollTop - position) <= 2",
+            arg=position,
+            timeout=5000,
+        )
+    except PlaywrightTimeout:
+        print(f"Expected scroll {position}, actual {scroll_position(page)}", flush=True)
+        print(page.evaluate("({state: history.state, focus: document.activeElement?.textContent, href: location.href})"), flush=True)
+        raise
 
 
 def verify(page: Page) -> None:
@@ -27,6 +33,7 @@ def verify(page: Page) -> None:
     heading(page, "Feed")
     post = page.get_by_role("link", name="Post 20", exact=False)
     post.scroll_into_view_if_needed()
+    page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
     list_position = scroll_position(page)
     assert list_position > 0, "The feed must actually scroll"
     post.click()
@@ -37,7 +44,11 @@ def verify(page: Page) -> None:
     next_post = page.get_by_role("link", name="Next post")
     for cycle in range(3):
         next_post.scroll_into_view_if_needed()
+        # Allow scroll events and layout to reach the browser before recording
+        # the position and initiating navigation.
+        page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
         position = scroll_position(page)
+        print(f"Leaving post with scroll {position}, state {page.evaluate('history.state')}", flush=True)
         assert position > 0, "The post must actually scroll"
         next_post.click()
         heading(page, "Post 21")
