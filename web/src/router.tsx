@@ -1,7 +1,33 @@
-import { Outlet, createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
+import {
+  Link,
+  Outlet,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  redirect,
+} from "@tanstack/react-router";
+import { Activity, ChartNoAxesCombined, Layers, Settings, Wallet } from "lucide-react";
 
 import { App } from "@/App";
 import { Counter } from "@/experiments/counter/Counter";
+import {
+  DemoPage,
+  HeadlessLayout,
+  NavigationIndex,
+  NavigationLab,
+  NestedAccounts,
+  NestedHome,
+  NestedStrategies,
+  StackAccounts,
+  StackTabsHome,
+  StackTabsWorkspace,
+  StandaloneStack,
+  StandaloneTabs,
+  TabsStackAccounts,
+  TabsStackHome,
+} from "@/experiments/navigation/NavigationExample";
+import { Stack } from "@/experiments/navigation/Stack";
+import { Tabs } from "@/experiments/navigation/Tabs";
 
 const rootRoute = createRootRoute({ component: Outlet });
 const indexRoute = createRoute({
@@ -15,8 +41,429 @@ const counterRoute = createRoute({
   component: Counter,
 });
 
+const navigationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "experiments/navigation",
+  component: NavigationLab,
+});
+const navigationIndex = createRoute({
+  getParentRoute: () => navigationRoute,
+  path: "/",
+  component: NavigationIndex,
+});
+
+const stackRoute = createRoute({
+  getParentRoute: () => navigationRoute,
+  path: "stack",
+  component: StandaloneStack,
+});
+const stackIndex = createRoute({
+  getParentRoute: () => stackRoute,
+  path: "/",
+  component: StackAccounts,
+  staticData: { navigation: { title: "Account list" } },
+});
+const stackDetail = createRoute({
+  getParentRoute: () => stackRoute,
+  path: "$accountId",
+  staticData: { navigation: { title: "Account detail metadata" } },
+  component: function AccountDetail(): React.JSX.Element {
+    const { accountId } = stackDetail.useParams();
+    return (
+      <DemoPage
+        title={accountId}
+        description="Parameterized stack detail. A direct entry still has a deterministic overview link."
+      />
+    );
+  },
+});
+
+const tabsRoute = createRoute({
+  getParentRoute: () => navigationRoute,
+  path: "tabs",
+  component: StandaloneTabs,
+});
+const tabsIndex = createRoute({
+  getParentRoute: () => tabsRoute,
+  path: "/",
+  staticData: { navigation: { title: "Overview", tab: { icon: Layers } } },
+  component: () => (
+    <DemoPage
+      title="Overview"
+      description="The same tab links become a bottom bar on narrow screens and a sidebar on wider screens."
+    />
+  ),
+});
+const tabsActivity = createRoute({
+  getParentRoute: () => tabsRoute,
+  path: "activity",
+  staticData: { navigation: { title: "Recent activity", tab: { icon: Activity } } },
+  component: () => (
+    <DemoPage
+      title="Activity"
+      description="Use browser back and forward to move between destinations."
+    />
+  ),
+});
+const tabsDisabled = createRoute({
+  getParentRoute: () => tabsRoute,
+  path: "settings",
+  staticData: { navigation: { title: "Settings", tab: { disabled: true, icon: Settings } } },
+  component: () => (
+    <DemoPage title="Settings" description="A disabled trigger does not block direct navigation." />
+  ),
+});
+const tabsHidden = createRoute({
+  getParentRoute: () => tabsRoute,
+  path: "hidden",
+  staticData: { navigation: { title: "Hidden", tab: { hidden: true } } },
+  component: () => (
+    <DemoPage
+      title="Hidden destination"
+      description="This route remains available by URL but is not rendered in the tab bar."
+    />
+  ),
+});
+const tabsDynamic = createRoute({
+  getParentRoute: () => tabsRoute,
+  path: "$itemId",
+  component: function DynamicTab(): React.JSX.Element {
+    const { itemId } = tabsDynamic.useParams();
+    return (
+      <DemoPage
+        title={itemId}
+        description="Dynamic routes are not automatically offered as tabs."
+      />
+    );
+  },
+});
+
+const tabsStackRoute = createRoute({
+  getParentRoute: () => navigationRoute,
+  path: "tabs-stack",
+  component: () => <Tabs />,
+});
+const tabsStackIndex = createRoute({
+  getParentRoute: () => tabsStackRoute,
+  path: "/",
+  component: TabsStackHome,
+  staticData: { navigation: { title: "Home", tab: { icon: Layers } } },
+});
+const tabsStackAccounts = createRoute({
+  getParentRoute: () => tabsStackRoute,
+  path: "accounts",
+  component: () => <Stack />,
+  staticData: { navigation: { title: "Accounts", tab: { icon: Wallet } } },
+});
+const tabsStackAccountsIndex = createRoute({
+  getParentRoute: () => tabsStackAccounts,
+  path: "/",
+  component: TabsStackAccounts,
+  staticData: { navigation: { title: "Accounts" } },
+});
+const tabsStackDetail = createRoute({
+  getParentRoute: () => tabsStackAccounts,
+  path: "$accountId",
+  staticData: { navigation: { title: "Account details" } },
+  component: function TabsStackDetail(): React.JSX.Element {
+    const { accountId } = tabsStackDetail.useParams();
+    return (
+      <DemoPage
+        title={accountId}
+        description="The accounts tab remains active on this descendant route."
+      />
+    );
+  },
+});
+
+const stackTabsRoute = createRoute({
+  getParentRoute: () => navigationRoute,
+  path: "stack-tabs",
+  component: () => <Stack />,
+});
+const stackTabsIndex = createRoute({
+  getParentRoute: () => stackTabsRoute,
+  path: "/",
+  component: StackTabsHome,
+  staticData: { navigation: { title: "Workspace" } },
+});
+const stackTabsWorkspace = createRoute({
+  getParentRoute: () => stackTabsRoute,
+  path: "workspace",
+  component: () => <Tabs />,
+  staticData: { navigation: { title: "Workspace tabs" } },
+});
+const stackTabsWorkspaceIndex = createRoute({
+  getParentRoute: () => stackTabsWorkspace,
+  path: "/",
+  component: StackTabsWorkspace,
+  staticData: { navigation: { title: "Overview", tab: { icon: Layers } } },
+});
+const stackTabsActivity = createRoute({
+  getParentRoute: () => stackTabsWorkspace,
+  path: "activity",
+  staticData: { navigation: { title: "Activity", tab: { icon: Activity } } },
+  component: () => (
+    <DemoPage title="Activity" description="A deeper tab does not change the root stack header." />
+  ),
+});
+const stackTabsEdit = createRoute({
+  getParentRoute: () => stackTabsRoute,
+  path: "edit",
+  staticData: { navigation: { title: "Edit workspace" } },
+  component: () => (
+    <DemoPage
+      title="Edit workspace"
+      description="The tab navigator has been replaced by a sibling route."
+    />
+  ),
+});
+
+const nestedRoute = createRoute({
+  getParentRoute: () => navigationRoute,
+  path: "nested",
+  component: () => <Stack />,
+});
+const nestedIndex = createRoute({
+  getParentRoute: () => nestedRoute,
+  path: "/",
+  component: NestedHome,
+});
+const nestedApp = createRoute({
+  getParentRoute: () => nestedRoute,
+  path: "app",
+  component: () => <Tabs />,
+  staticData: { navigation: { stack: { headerShown: false } } },
+});
+const nestedAppIndex = createRoute({
+  getParentRoute: () => nestedApp,
+  path: "/",
+  component: () => (
+    <DemoPage
+      title="Summary"
+      description="Select Accounts or Strategies to enter a nested stack."
+    />
+  ),
+  staticData: { navigation: { title: "Summary", tab: { icon: ChartNoAxesCombined } } },
+});
+const nestedAccounts = createRoute({
+  getParentRoute: () => nestedApp,
+  path: "accounts",
+  component: () => <Stack />,
+  staticData: { navigation: { title: "Accounts", tab: { icon: Wallet } } },
+});
+const nestedAccountsIndex = createRoute({
+  getParentRoute: () => nestedAccounts,
+  path: "/",
+  component: NestedAccounts,
+  staticData: { navigation: { title: "Accounts" } },
+});
+const nestedAccountDetail = createRoute({
+  getParentRoute: () => nestedAccounts,
+  path: "$accountId",
+  staticData: { navigation: { title: "Account details" } },
+  component: function NestedDetail(): React.JSX.Element {
+    const { accountId } = nestedAccountDetail.useParams();
+    return (
+      <DemoPage
+        title={accountId}
+        description="Inspect a trade or replace all tabs with a root-stack screen."
+      >
+        <Link
+          className="nav-action"
+          to="/experiments/navigation/nested/app/accounts/$accountId/trades/$tradeId"
+          params={{ accountId, tradeId: "trade-01" }}
+        >
+          Trade details
+        </Link>
+        <Link
+          className="nav-action"
+          to="/experiments/navigation/nested/edit/$accountId"
+          params={{ accountId }}
+        >
+          Edit account
+        </Link>
+        <Link className="nav-action" to="/experiments/navigation/nested/chart">
+          Fullscreen chart
+        </Link>
+      </DemoPage>
+    );
+  },
+});
+const nestedTrade = createRoute({
+  getParentRoute: () => nestedAccounts,
+  path: "$accountId/trades/$tradeId",
+  staticData: { navigation: { title: "Trade details" } },
+  component: function TradeDetail(): React.JSX.Element {
+    const { accountId, tradeId } = nestedTrade.useParams();
+    return (
+      <DemoPage
+        title={tradeId}
+        description={`Trade from ${accountId}. Back returns to the section overview, not a synthetic stack.`}
+      >
+        <Link
+          className="nav-action"
+          to="/experiments/navigation/nested/app/accounts/$accountId"
+          params={{ accountId }}
+        >
+          Account details
+        </Link>
+      </DemoPage>
+    );
+  },
+});
+const nestedStrategies = createRoute({
+  getParentRoute: () => nestedApp,
+  path: "strategies",
+  component: () => <Stack />,
+  staticData: { navigation: { title: "Strategies", tab: { icon: Layers } } },
+});
+const nestedStrategiesIndex = createRoute({
+  getParentRoute: () => nestedStrategies,
+  path: "/",
+  component: NestedStrategies,
+  staticData: { navigation: { title: "Strategies" } },
+});
+const nestedStrategyDetail = createRoute({
+  getParentRoute: () => nestedStrategies,
+  path: "$strategyId",
+  staticData: { navigation: { title: "Strategy details" } },
+  component: function StrategyDetail(): React.JSX.Element {
+    const { strategyId } = nestedStrategyDetail.useParams();
+    return (
+      <DemoPage
+        title={strategyId}
+        description="Switching tabs opens their root destinations in this phase."
+      />
+    );
+  },
+});
+const nestedSettings = createRoute({
+  getParentRoute: () => nestedApp,
+  path: "settings",
+  staticData: { navigation: { title: "Settings", tab: { icon: Settings } } },
+  component: () => <DemoPage title="Settings" description="A tab without a nested stack." />,
+});
+const nestedEdit = createRoute({
+  getParentRoute: () => nestedRoute,
+  path: "edit/$accountId",
+  staticData: { navigation: { title: "Edit account" } },
+  component: function EditAccount(): React.JSX.Element {
+    const { accountId } = nestedEdit.useParams();
+    return (
+      <DemoPage
+        title={`Edit ${accountId}`}
+        description="A sibling of the application tabs. Browser Back returns to the previous URL."
+      />
+    );
+  },
+});
+const nestedChart = createRoute({
+  getParentRoute: () => nestedRoute,
+  path: "chart",
+  staticData: { navigation: { title: "Fullscreen chart" } },
+  component: () => (
+    <DemoPage
+      title="Chart screen"
+      description="A placeholder for a future fullscreen presentation, outside the tabs."
+    />
+  ),
+});
+
+const headlessRoute = createRoute({
+  getParentRoute: () => navigationRoute,
+  path: "headless",
+  component: HeadlessLayout,
+});
+const headlessIndex = createRoute({
+  getParentRoute: () => headlessRoute,
+  path: "/",
+  beforeLoad: () => {
+    throw redirect({ to: "/experiments/navigation/headless/overview", replace: true });
+  },
+  staticData: { navigation: { tab: { hidden: true } } },
+});
+const headlessOverview = createRoute({
+  getParentRoute: () => headlessRoute,
+  path: "overview",
+  staticData: { navigation: { title: "Overview" } },
+  component: () => (
+    <DemoPage
+      title="Overview"
+      description="Custom header and pill navigation using headless primitives."
+    />
+  ),
+});
+const headlessReportsGroup = createRoute({
+  getParentRoute: () => headlessRoute,
+  id: "_reports",
+  component: Outlet,
+  staticData: { navigation: { title: "Reports" } },
+});
+const headlessReports = createRoute({
+  getParentRoute: () => headlessReportsGroup,
+  path: "reports",
+  component: () => (
+    <DemoPage
+      title="Reports"
+      description="A pathless route is the direct screen; the URL points to its child."
+    />
+  ),
+});
+const headlessAccount = createRoute({
+  getParentRoute: () => headlessRoute,
+  path: "$accountId",
+  validateSearch: (search: Record<string, unknown>): { view: "summary" | "activity" } => ({
+    view: search["view"] === "activity" ? "activity" : "summary",
+  }),
+  staticData: { navigation: { title: "Account" } },
+  component: function HeadlessAccount(): React.JSX.Element {
+    const { accountId } = headlessAccount.useParams();
+    const { view } = headlessAccount.useSearch();
+    return (
+      <DemoPage title={accountId} description={`Validated view: ${view}`}>
+        <div id="activity">Account activity</div>
+      </DemoPage>
+    );
+  },
+});
+
 export const router = createRouter({
-  routeTree: rootRoute.addChildren([indexRoute, counterRoute]),
+  routeTree: rootRoute.addChildren([
+    indexRoute,
+    counterRoute,
+    navigationRoute.addChildren([
+      navigationIndex,
+      stackRoute.addChildren([stackIndex, stackDetail]),
+      tabsRoute.addChildren([tabsIndex, tabsActivity, tabsDisabled, tabsHidden, tabsDynamic]),
+      tabsStackRoute.addChildren([
+        tabsStackIndex,
+        tabsStackAccounts.addChildren([tabsStackAccountsIndex, tabsStackDetail]),
+      ]),
+      stackTabsRoute.addChildren([
+        stackTabsIndex,
+        stackTabsWorkspace.addChildren([stackTabsWorkspaceIndex, stackTabsActivity]),
+        stackTabsEdit,
+      ]),
+      nestedRoute.addChildren([
+        nestedIndex,
+        nestedApp.addChildren([
+          nestedAppIndex,
+          nestedAccounts.addChildren([nestedAccountsIndex, nestedAccountDetail, nestedTrade]),
+          nestedStrategies.addChildren([nestedStrategiesIndex, nestedStrategyDetail]),
+          nestedSettings,
+        ]),
+        nestedEdit,
+        nestedChart,
+      ]),
+      headlessRoute.addChildren([
+        headlessIndex,
+        headlessOverview,
+        headlessReportsGroup.addChildren([headlessReports]),
+        headlessAccount,
+      ]),
+    ]),
+  ]),
 });
 
 declare module "@tanstack/react-router" {
