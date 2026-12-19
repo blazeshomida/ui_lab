@@ -1,4 +1,4 @@
-# Web navigation experiment: static regions, tab persistence and stack trails
+# Web navigation experiment: static regions, tab persistence, stack trails and screen boundaries
 
 Open `/experiments/navigation` after starting the web SPA. This is a UI Lab experiment, not a stable public package or a new router.
 
@@ -7,6 +7,7 @@ Open `/experiments/navigation` after starting the web SPA. This is a UI Lab expe
 - `Stack`: a header with metadata-derived title and an optional overview link, plus TanStack's outlet.
 - `Tabs`: destination links with route-scoped active state, plus an outlet. The same markup uses a bottom bar below 720 px and a sidebar at wider widths.
 - Headless parts: `Stack.Root`, `Stack.Header`, `Stack.Title`, `Stack.Back`, `Stack.Outlet`; `Tabs.Root`, `Tabs.List`, `Tabs.Trigger`, `Tabs.Outlet`.
+- `Screen` (Phase 4): `Screen.Header`, `Screen.Content` and `Screen.Footer` layout parts, `useScreenActive` and `scrollActiveScreenToTop`; opt-in screen-owned scrolling, focus transfer and activation state.
 - The route definitions remain in `src/router.tsx`. All data and screen content are local fixtures.
 
 | Example                     | Entry path relative to `/experiments/navigation` |
@@ -18,6 +19,7 @@ Open `/experiments/navigation` after starting the web SPA. This is a UI Lab expe
 | Tabs within stack           | `/stack-tabs`                                    |
 | Combined nested navigators  | `/nested`                                        |
 | Custom headless composition | `/headless` (redirects to overview)              |
+| Screen boundaries           | `/screens` (redirects to the feed tab)           |
 
 ## API decisions
 
@@ -113,7 +115,7 @@ Restoration replaces the actual anchor href so the URL can be copied, opened sep
 
 Synchronous validation cannot predict a data-dependent loader, guard or redirect. If a previously good URL later redirects out of its branch, the saved URL may be retried on the next switch; no automatic retry loop or speculative fallback overrides the router. Full validation of dynamically invalidated destinations remains open. Tab location restoration does not replay history state, model independent tab histories, retain inactive React trees, or provide general per-screen scroll restoration. Stack trails are a separate opt-in experiment.
 
-Responsive changes are CSS-only; they do not unmount the navigator. Default layouts use document scrolling, safe-area padding and a sticky bottom bar. The default document scroll action is verified; custom containers can opt in through the callback. Dedicated keyboard/visual viewport handling, focus transfer after navigation, and per-screen scroll restoration still need research and tests. TanStack's [scroll restoration](https://tanstack.com/router/latest/docs/framework/react/guide/scroll-restoration) supports history-entry keys and element scroll positions, a separate concern from remembering which destination to open. The root router's global restoration policy has not been changed. Loading, errors, redirects, and blocking are still handled by TanStack's outlet/link behavior; the nested example now includes redirect, not-found, slow-load and unsaved-draft fixtures. Production hosts must provide the customary SPA fallback for deep links.
+Responsive changes are CSS-only; they do not unmount the navigator. Default layouts use document scrolling, safe-area padding and a sticky bottom bar. The default document scroll action is verified; custom containers can opt in through the callback. Dedicated keyboard/visual viewport handling still needs research. Phase 4 below enables TanStack's [scroll restoration](https://tanstack.com/router/latest/docs/framework/react/guide/scroll-restoration) for the whole router and adds focus transfer for `Screen` boundaries; remembering which destination a tab opens remains separate from restoring its scroll. Loading, errors, redirects, and blocking are still handled by TanStack's outlet/link behavior; the nested example now includes redirect, not-found, slow-load and unsaved-draft fixtures. Production hosts must provide the customary SPA fallback for deep links.
 
 ## Feasibility evidence
 
@@ -212,10 +214,164 @@ The implementation preserves browser URL history but does not claim native-style
 
 Remaining limitations: no bounded snapshot eviction, no reload persistence, no arbitrary screen retention, no history-state replay for arbitrary business data, no full data-dependent validation of pop targets, no modal/sheet dismissal or animation. Same-URL duplicates do not force React remounts. Parametric layout region isolation is based on actual matched pathname and route ID. The exported underscored TanStack key/index/notFound fields must be revisited on dependency updates.
 
+## Phase 4: screen boundaries and lifecycle
+
+Open `/experiments/navigation/screens` (it redirects to `/screens/app/feed`). This phase separates where a screen begins and ends from how it animates, how gestures drive it, and whether it is retained. Those are Phases 5–7 and are not implemented here.
+
+### Consumer API
+
+A route component returns a `Screen`. Navigators stay as they are:
+
+```tsx
+export function FeedItem() {
+  const titleId = useId();
+  return (
+    <Screen aria-labelledby={titleId}>
+      <Screen.Header>
+        <Stack.Back className="nav-back" />
+        <h1 id={titleId}>Post 03</h1>
+      </Screen.Header>
+      <Screen.Content>{/* the screen's own scroll region */}</Screen.Content>
+      <Screen.Footer>{/* actions pinned above the tab bar or home indicator */}</Screen.Footer>
+    </Screen>
+  );
+}
+
+function LiveQuote() {
+  const active = useScreenActive();
+  useEffect(() => {
+    if (!active) return () => {};
+    const stop = subscribeToQuotes();
+    return stop;
+  }, [active]);
+  // ...
+}
+```
+
+| Part             | Element          | Owns                                                                                |
+| ---------------- | ---------------- | ----------------------------------------------------------------------------------- |
+| `Screen`         | `section`        | Boundary identity, focus target, activation context; a labelled region              |
+| `Screen.Header`  | `header`         | Screen-owned chrome, such as a title with `Stack.Back` or actions                   |
+| `Screen.Content` | `div`            | The independent scroll container, with a `data-scroll-restoration-id` per screen    |
+| `Screen.Footer`  | `footer`         | Pinned actions. It pads the bottom safe area only when nothing is below it          |
+| `useScreenActive`| hook             | Whether the router's current or in-flight location still contains this screen       |
+| `scrollActiveScreenToTop` | function | Tab reselection for screen-owned scrolling, passed as `Tabs.Root onScrollToTop`     |
+
+Navigator chrome that persists across screens, such as the tab bar or the Phase 1 shared stack header, stays outside `Screen`. Screen-specific chrome goes inside, as in Ionic, where each routed view is an `IonPage` with its own `IonHeader`, `IonContent` and `IonFooter`. The example uses screen-owned headers in a headless stack. The default `<Stack />` header and document scrolling of the earlier examples are unchanged; `Screen` is opt-in.
+
+### Example structure
+
+```text
+screens                 root Stack.Root (backBehavior="history")
+├── app                 Tabs.Root (restore, onScrollToTop=scrollActiveScreenToTop)
+│   ├── feed            Stack.Root (history), no navigator chrome
+│   │   ├── /           Screen: 40-item list, Compose link
+│   │   └── $itemId     Screen: Back, long content, Next post (Stack.Link push), reply footer
+│   ├── activity        Stack.Root (history)
+│   │   ├── /           Screen: lifecycle probe
+│   │   └── slow        Screen: 1.5 s loader, lifecycle probe
+│   └── settings        Screen: short content, viewport readout
+└── compose             Screen: root-stack sibling that replaces the tab interface
+```
+
+### Scroll ownership and restoration
+
+**Installed source facts** (`@tanstack/router-core@1.172.0`, `src/scroll-restoration.ts` and `router.ts`, tag commit `b8fbe03`):
+
+- The router always installs its render-time scroll handler. Without `scrollRestoration: true`, every push, replace *and* browser traversal reset the window to the top, so browser Back lost the previous position in all earlier examples.
+- With it enabled, the cache is keyed by `getScrollRestorationKey(location)` (default `__TSR_key`, falling back to `href`), held in memory and written to `sessionStorage` (`tsr-scroll-restoration-v1_3`) on `pagehide`, so it survives reload.
+- A capturing `scroll` listener tracks *any* element that scrolled. An element is identified by `data-scroll-restoration-id`, otherwise by an `nth-child` selector path. Positions are snapshotted in `onBeforeLoad` and restored in `onRendered`.
+- On a new navigation, positions of elements that are still in the DOM are **copied from the previous entry to the new one** unless they match `scrollToTopSelectors`. A layout-level scroll container shared by several screens would therefore carry one screen's position onto the next.
+- The function form of `scrollRestoration` returns before the top-of-page and hash handling, so gating restoration by route would also stop pushes on other routes from resetting scroll.
+
+**Decision.** The application router now sets `scrollRestoration: true` and `getScrollRestorationKey: screenRestorationKey`. This is the one deliberate change to the existing examples: browser Back and Forward restore document scroll instead of jumping to the top, and positions survive reload. Pushes still start at the top.
+
+`Screen.Content` derives its restoration ID from the screen identity (route ID plus concrete pathname). Different screens never share an ID, so the copy rule above cannot leak a position between them; a search or hash change on the same screen keeps its position, which is the intended behavior for filters and in-page sections.
+
+**Logical pops.** Phase 3's `Stack.Back` replaces the current entry and receives a new history key, so restoration keyed by `__TSR_key` alone returns the popped-to screen at the top. `screenRestorationKey` reads a well-formed `popTo` intent from history state and reuses the target entry's key, so a logical pop restores the scroll position (and focus, below) that the screen had when it was left. Browser traversal uses the native keys. The intent is narrowed from untrusted history state; malformed or empty values fall back to the entry key.
+
+**Tab switching.** A restored tab location is a new push entry, so the tab opens at the restored URL but at the top. Per-tab scroll memory needs either retained screens (Phase 6) or URL-keyed restoration, which was rejected below.
+
+### Focus management
+
+Focus is planned by a pure function and applied by a router-level subscriber that the first rendered `Screen` installs once per router, the same pattern TanStack uses for scroll restoration. Pages without a `Screen` are untouched.
+
+| Situation after a rendered navigation                                    | Focus                                                   |
+| ------------------------------------------------------------------------ | ------------------------------------------------------- |
+| Initial load, reload, same history key, or same screen (search/hash)     | Unchanged                                               |
+| Returning to a known entry (browser traversal or logical pop)            | The control focused when the entry was left, then announce the screen |
+| The focused control survived, e.g. a tab trigger or persistent header    | Kept; the new screen's label is announced in a polite status region |
+| The focused control was removed with the previous screen                 | The destination's `[data-screen-focus]` or first `h1`, else the screen |
+
+Programmatic focus uses `preventScroll` and runs after TanStack's `onRendered` scroll handler, so focus never fights restoration. Non-focusable headings receive `tabindex="-1"` on demand, and the ring follows `:focus-visible`. The recorded control is a child-index path within the innermost screen, kept in memory per restoration key; if the path no longer resolves to a focusable element, focus goes to the heading.
+
+Focusing the heading rather than the whole region avoids screen readers reading the entire screen. Keeping focus on a surviving tab trigger preserves keyboard movement through the tab bar; always moving focus to the heading would break it.
+
+### Activation versus mounting
+
+Screen identity is the matched route ID plus its concrete pathname, the same identity Phase 3 uses for stack entries. `useScreenActive()` is true while the router's current or in-flight target location still contains that identity.
+
+| Event                                                | Mounted | Active |
+| ---------------------------------------------------- | ------- | ------ |
+| Screen rendered and settled                          | Yes     | Yes    |
+| Navigation away started; destination loader pending  | Yes     | **No** |
+| Navigation held by a blocker (location unchanged)    | Yes     | Yes    |
+| Search or hash change on the same screen             | Yes     | Yes    |
+| Destination rendered                                 | No      | n/a    |
+| Same route, different parameter (default TanStack)   | Same instance | No, then Yes |
+
+Without retention, activation and mounting coincide except during pending navigation; the Lifecycle tab's probe pauses its timer while the slow screen's loader runs and logs the unmount only when the destination renders. The definitions are designed to remain valid when Phase 6 keeps inactive screens mounted.
+
+The installed `Match.tsx` keys a route component only by `remountDeps`, so by default a parameter change reuses the same component instance and its local state. The feed detail route sets `remountDeps: ({ params }) => params`, so "Mark as read" resets for a different post. Development StrictMode double-invokes effects, so the probe shows an extra mount/unmount pair there but not in a production build.
+
+Prior art: Ionic keeps pages in the DOM and adds `ionViewWillEnter`/`DidEnter`/`WillLeave`/`DidLeave` because mount and unmount no longer track visibility. React Navigation (used by Expo Router) keeps stack screens mounted and exposes `useIsFocused` and `useFocusEffect`. A boolean hook plus an ordinary effect covers the same need without a parallel lifecycle API.
+
+### Headers, footers, viewport sizing and safe areas
+
+- `.nav-lab:has(.screen-shell)` fixes the lab page to `100dvh`; the shell, tabs and `Screen` are flex/grid children with `min-height: 0`, and a screen is a three-row grid (`auto minmax(0, 1fr) auto`). Only `Screen.Content` scrolls, with `overscroll-behavior: contain`.
+- `index.html` now sets `viewport-fit=cover`. Without it, every `env(safe-area-inset-*)` value is zero, so the existing safe-area padding in the earlier examples was inert. This is a global change; the root and counter pages use centered content with padding.
+- Only the bottom-most chrome pads `env(safe-area-inset-bottom)`: the tab bar inside the tab interface, or the footer in the full-screen composer.
+- Inputs use 16 px text to avoid iOS Safari's focus zoom. On-screen keyboards are not handled: Chrome for Android resizes only the visual viewport by default, so a pinned footer can be covered. `interactive-widget=resizes-content` would change that in Chromium but not in Safari, and was not adopted without device testing. The Layout tab shows layout and visual viewport sizes for that work.
+- Trade-offs of screen-owned scrolling: mobile browser toolbars no longer collapse on scroll, and Chromium makes scroll containers keyboard-focusable while Safari does not. A scrollable screen with no focusable content would need a focusable, labelled region.
+- At 720 px and wider the tab bar becomes a sidebar after the content, keeping DOM, visual and focus order aligned.
+
+### Compatibility
+
+Tab location memory, reselection policies and stack trails are unchanged. `Tabs.Root onScrollToTop={scrollActiveScreenToTop}` makes "scroll to top" act on the active screen's content instead of the window. Stack actions and `Stack.Back` work from inside `Screen.Header` because the stack context encloses the outlet.
+
+### Rejected approaches
+
+- **Route-gated `scrollRestoration` function.** It also disables top-of-page reset for pushes on excluded routes.
+- **URL-keyed restoration (`getScrollRestorationKey: (l) => l.href`).** It would provide tab scroll memory, but separate visits to the same URL would share positions and focus. It is also a global semantic change.
+- **One scroll container in the navigator layout.** TanStack copies its position onto each new screen unless it is listed in `scrollToTopSelectors`, and it cannot hold independent positions per screen.
+- **A custom scroll cache.** TanStack already snapshots and restores per entry and persists across reload; only the key needed to change.
+- **Focusing the screen region** (reads the whole region) or **always focusing the heading** (breaks tab bar keyboard flow).
+- **Ionic-style retention and enter/leave events now.** Retention is Phase 6.
+- **A DOM test environment.** It needs a new dev dependency and lockfile change, which this environment could not install. DOM focus and scroll behavior are covered by browser checks.
+
+### Verification
+
+`screenLifecycle.test.tsx` covers the router wiring, entry and href keys, logical pop keys and malformed intents, activation identity across search, parameter, tab and layout changes, every focus plan branch, screen-owned markup inside tabs, distinct per-screen scroll IDs, the root-stack sibling replacing tabs, and active state at render. GitHub Actions **Ready** on `75a8c3e` passed formatting, lint and type checking (0 errors, the pre-existing shadcn Fast Refresh warning), all 40 tests across six files and the production build. This change was developed without a local install; see the PR for browser verification status.
+
+### Remaining limitations
+
+- Without retention, the innermost screen is the last `[data-screen]` in document order. Retention must mark the active screen explicitly.
+- Focus records are in memory and lost on reload; scroll positions persist. Child-index paths can point to a different control if the screen's structure changed; only focusable targets are accepted.
+- Not tested with screen readers, mobile hardware, notched devices or on-screen keyboards.
+- The default `Stack.Back` link inherits TanStack's fuzzy active state and renders `aria-current="page"` on detail screens. This predates Phase 4 and should be fixed separately.
+- `useScreenActive` re-matches the in-flight location on each location change. That is fine for a handful of screens; it has not been profiled with many.
+
+### Implications for later phases
+
+- **Phase 5, View Transitions:** `Screen` is the natural transition unit. Scroll restoration and focus both run in `onRendered`; a transition must not snapshot before restoration or let focus scroll the old view. Headers inside screens transition with their screen, while navigator chrome can stay still.
+- **Phase 6, component retention:** retained screens need an explicit active marker for focus and scroll-to-top, must be `inert` or hidden so restoration and focus never target them, and can keep their DOM scroll position, which would also provide per-tab scroll memory. Scroll IDs are already unique per identity, and `useScreenActive` already distinguishes mounted from active.
+- **Phase 7, interactive gestures:** an interactive back gesture needs both screens mounted (retention) and screen-owned scroll regions, so horizontal gestures and vertical scrolling can be separated, with `overscroll-behavior` preventing browser navigation gestures from competing.
+
 ## Next phases (not implemented)
 
-1. Refine independent stack semantics, particularly when a tab root is reselected, exact failure/redirect handling, arbitrary entry targets, bounded memory and scroll/focus identity. Evaluate whether explicit history-only actions are warranted before adding more navigation surface.
-2. Decide per-location scroll/focus and component retention policy independently. Retaining React Activity alone cannot supply previous route match contexts.
-3. Add modal presentations, view transitions, and eventually interruptible Motion gestures after their state and lifecycle contracts have tests.
+1. Phase 5: view transitions using `Screen` as the transition boundary.
+2. Phase 6: component retention, including explicit active-screen marking and tab scroll memory.
+3. Phase 7: interruptible interactive gestures, after retention provides both screens.
+4. Still open from earlier phases: stack semantics when a tab root is reselected, exact failure/redirect handling, bounded memory, and modal presentations.
 
 Treat this experiment as an API candidate. Do not extract it to a standalone package or add compilation until real consumers justify it.
