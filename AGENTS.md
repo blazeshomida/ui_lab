@@ -16,7 +16,7 @@ Read relevant `skills/<name>/SKILL.md` entrypoints and pertinent references from
 
 | Work | Skills |
 | --- | --- |
-| Setup and dependencies | project-setup, dependency-management |
+| Setup and dependencies | project-setup, dependency-management, ci-cd |
 | JavaScript and TypeScript | javascript, typescript, code-safety |
 | Design and code organization | software-design, web-ui, accessibility, interaction-design, visual-design, data-visualization |
 | Testing and review | testing, debugging, code-review |
@@ -43,4 +43,5 @@ From `react/`, use the declared pnpm version and Node 24.
 - Prefer simple, correct, cohesive implementations; add dependencies, shared infrastructure or cross-experiment conventions only when concrete needs justify them.
 - Preserve strict TypeScript. Fix types and narrow untrusted values rather than using unsafe casts, suppressions or weakened checks.
 - Use scoped commit and PR titles in the format `tag(scope): gitmoji imperative title`. Use meaningful commits and cohesive PRs.
+- Keep PR CI read-only. The manually dispatched formatter may commit only tracked formatting changes on the selected trusted branch after readiness checks. Never use privileged PR-target automation or force-push to bypass protections.
 - Verify with appropriate local checks and representative interaction evidence. Report the exact revision, actual checks, limitations and follow-ups. Do not merge, publish, deploy, rewrite published history or delete branches without applicable authorization.
