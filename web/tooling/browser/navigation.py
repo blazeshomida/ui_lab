@@ -1,7 +1,7 @@
 """Run isolated navigation smoke tests against the built SPA on localhost."""
 import os
 
-from playwright.sync_api import Page, TimeoutError as PlaywrightTimeout, expect, sync_playwright
+from playwright.sync_api import Locator, Page, TimeoutError as PlaywrightTimeout, expect, sync_playwright
 
 BASE = os.environ.get("UI_LAB_URL", "http://127.0.0.1:4175")
 SCREENS = "/experiments/navigation/screens"
@@ -28,29 +28,35 @@ def restored(page: Page, position: float) -> None:
         raise
 
 
+def click_from_scroll(page: Page, link: Locator) -> float:
+    # Playwright can adjust the scroll again while clicking a link. Record
+    # the actual departure position at capture phase, before Router handles it.
+    link.scroll_into_view_if_needed()
+    page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+    link.click()
+    position = page.evaluate("window.__uiLabTestClickScroll")
+    assert isinstance(position, (float, int)) and position > 0
+    return position
+
+
 def verify(page: Page) -> None:
+    page.add_init_script("""
+        document.addEventListener("click", () => {
+          window.__uiLabTestClickScroll =
+            document.querySelector("[data-screen-content]")?.scrollTop;
+        }, true);
+    """)
     page.goto(BASE + SCREENS + "/app/feed")
     heading(page, "Feed")
     post = page.get_by_role("link", name="Post 20", exact=False)
-    post.scroll_into_view_if_needed()
-    page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
-    list_position = scroll_position(page)
-    assert list_position > 0, "The feed must actually scroll"
-    post.click()
+    list_position = click_from_scroll(page, post)
     heading(page, "Post 20")
     expect(page.get_by_role("heading", name="Post 20")).to_be_focused()
     restored(page, 0)
 
     next_post = page.get_by_role("link", name="Next post")
     for cycle in range(3):
-        next_post.scroll_into_view_if_needed()
-        # Allow scroll events and layout to reach the browser before recording
-        # the position and initiating navigation.
-        page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
-        position = scroll_position(page)
-        print(f"Leaving post with scroll {position}, state {page.evaluate('history.state')}", flush=True)
-        assert position > 0, "The post must actually scroll"
-        next_post.click()
+        position = click_from_scroll(page, next_post)
         heading(page, "Post 21")
         restored(page, 0)
         page.get_by_role("link", name="Back within stack").click()
@@ -64,7 +70,7 @@ def verify(page: Page) -> None:
     restored(page, list_position)
     expect(post).to_be_focused()
 
-    post.click()
+    list_position = click_from_scroll(page, post)
     heading(page, "Post 20")
     page.go_back()
     heading(page, "Feed")
