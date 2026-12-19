@@ -1,5 +1,8 @@
-import { Link, Outlet } from "@tanstack/react-router";
+import type { TabReselectBehavior, TabSwitchBehavior } from "./tabPolicies";
+
+import { Link, Outlet, useBlocker } from "@tanstack/react-router";
 import { Activity, Layers, Wallet } from "lucide-react";
+import { useState } from "react";
 
 import { Stack } from "./Stack";
 import { Tabs } from "./Tabs";
@@ -49,6 +52,10 @@ export function StandaloneTabs(): React.JSX.Element {
 }
 
 export function HeadlessLayout(): React.JSX.Element {
+  const [switchBehavior, setSwitchBehavior] = useState<TabSwitchBehavior>("restore");
+  const [reselectBehavior, setReselectBehavior] = useState<TabReselectBehavior>(
+    "pop-to-root-or-scroll-to-top",
+  );
   return (
     <Stack.Root screenOptions={{ headerShown: true }}>
       <div className="nav-headless">
@@ -56,7 +63,43 @@ export function HeadlessLayout(): React.JSX.Element {
           <Stack.Title />
           <span>Custom layout</span>
         </Stack.Header>
-        <Tabs.Root>
+        <div className="nav-policy-controls">
+          <label>
+            Switch behavior
+            <select
+              value={switchBehavior}
+              onChange={(event) => {
+                const value = event.currentTarget.value;
+                if (value === "restore" || value === "reset") setSwitchBehavior(value);
+              }}
+            >
+              <option value="restore">Restore location</option>
+              <option value="reset">Reset to root</option>
+            </select>
+          </label>
+          <label>
+            Reselect behavior
+            <select
+              value={reselectBehavior}
+              onChange={(event) => {
+                const value = event.currentTarget.value;
+                if (
+                  value === "pop-to-root-or-scroll-to-top" ||
+                  value === "pop-to-root" ||
+                  value === "scroll-to-top" ||
+                  value === "none"
+                )
+                  setReselectBehavior(value);
+              }}
+            >
+              <option value="pop-to-root-or-scroll-to-top">Root or scroll</option>
+              <option value="pop-to-root">Root</option>
+              <option value="scroll-to-top">Scroll only</option>
+              <option value="none">Do nothing</option>
+            </select>
+          </label>
+        </div>
+        <Tabs.Root switchBehavior={switchBehavior} reselectBehavior={reselectBehavior}>
           <Tabs.List className="nav-custom-list" aria-label="Workspace navigation">
             <Tabs.Trigger screen="overview" to="/experiments/navigation/headless/overview">
               <Layers size={18} />
@@ -182,22 +225,67 @@ export function NestedAccounts() {
   return (
     <DemoPage
       title="Accounts"
-      description="Two local account fixtures, with independent route identities."
+      description="Local account fixtures. This tab remembers the last successfully resolved detail URL."
     >
       <div className="nav-example-grid">
-        <Link
-          to="/experiments/navigation/nested/app/accounts/$accountId"
-          params={{ accountId: "demo-01" }}
-        >
-          Evaluation 01
-        </Link>
-        <Link
-          to="/experiments/navigation/nested/app/accounts/$accountId"
-          params={{ accountId: "demo-02" }}
-        >
-          Evaluation 02
-        </Link>
+        {Array.from({ length: 24 }, (_, index) => {
+          const number = String(index + 1).padStart(2, "0");
+          return (
+            <Link
+              key={number}
+              to="/experiments/navigation/nested/app/accounts/$accountId"
+              params={{ accountId: `demo-${number}` }}
+            >
+              Evaluation {number}
+            </Link>
+          );
+        })}
       </div>
+      <h2 className="font-semibold">Navigation test fixtures</h2>
+      <div className="nav-example-grid">
+        <Link to="/experiments/navigation/nested/app/accounts/legacy">Redirect to trade</Link>
+        <Link to="/experiments/navigation/nested/app/accounts/moved">Redirect across tabs</Link>
+        <Link to="/experiments/navigation/nested/app/accounts/unavailable">
+          Unavailable account
+        </Link>
+        <Link to="/experiments/navigation/nested/app/accounts/slow">Slow account</Link>
+        <Link to="/experiments/navigation/nested/app/accounts/draft">Unsaved draft</Link>
+      </div>
+    </DemoPage>
+  );
+}
+
+export function DraftAccount() {
+  const [dirty, setDirty] = useState(false);
+  const blocker = useBlocker({
+    shouldBlockFn: () => dirty,
+    withResolver: true,
+    enableBeforeUnload: false,
+  });
+  return (
+    <DemoPage
+      title="Unsaved draft"
+      description="Enable the fixture guard and try switching tabs. TanStack controls whether the navigation succeeds."
+    >
+      <label className="flex min-h-11 items-center gap-2">
+        <input
+          type="checkbox"
+          checked={dirty}
+          onChange={(event) => setDirty(event.currentTarget.checked)}
+        />{" "}
+        Unsaved changes
+      </label>
+      {blocker.status === "blocked" && (
+        <div className="nav-blocker" role="alert">
+          <p>Leave the draft?</p>
+          <button type="button" onClick={blocker.reset}>
+            Stay
+          </button>
+          <button type="button" onClick={blocker.proceed}>
+            Leave
+          </button>
+        </div>
+      )}
     </DemoPage>
   );
 }

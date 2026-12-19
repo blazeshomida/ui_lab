@@ -47,6 +47,18 @@ describe("static navigation contracts", () => {
     expectTypeOf(<Stack screens={{ notAChild: { title: "Wrong" } }} />).toBeObject();
   });
 
+  it("checks the navigation policy values", () => {
+    expectTypeOf(<Tabs switchBehavior="restore" reselectBehavior="none" />).toBeObject();
+    // @ts-expect-error only explicit supported switch policies are allowed
+    expectTypeOf(<Tabs switchBehavior="retain" />).toBeObject();
+    expectTypeOf(
+      // @ts-expect-error only explicit supported reselection policies are allowed
+      <Tabs.Root reselectBehavior="swipe">
+        <Tabs.Outlet />
+      </Tabs.Root>,
+    ).toBeObject();
+  });
+
   it("preserves TanStack link destination, params and search checking", () => {
     expectTypeOf(
       <Tabs.Trigger
@@ -127,7 +139,7 @@ describe("actual route presentation", () => {
   });
 
   it("scopes active tabs to the direct matched child on a nested deep link", async () => {
-    const html = await markup(prefix + "/nested/app/accounts/demo-01/trades/trade-01");
+    const html = await markup(prefix + "/nested/app/accounts/demo-01/trades/trade-01?view=fills");
     expect(html).toContain("Trade details");
     expect(html).toContain("trade-01");
     expect(html).toMatch(

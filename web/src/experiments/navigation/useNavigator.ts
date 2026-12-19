@@ -5,15 +5,24 @@ import { discoverScreens } from "./screens";
 
 export function useNavigator(from?: string) {
   const router = useRouter();
-  const layoutId = useMatch({ strict: false, select: (match) => match.routeId });
+  const parent = useMatch({
+    strict: false,
+    select: (match) => ({ routeId: match.routeId, pathname: match.pathname }),
+  });
+  const layoutId = parent?.routeId;
   const activeId = useChildMatches({ select: (matches) => matches[0]?.routeId });
   const layout = layoutId ? router.routesById[layoutId] : undefined;
   const screens = useMemo(() => (layout ? discoverScreens(layout) : []), [layout]);
-  if (!layoutId || !layout) throw new Error("Navigator requires a route layout");
+  if (!parent || !layoutId || !layout) throw new Error("Navigator requires a route layout");
   if (from !== undefined && from !== layoutId) {
     throw new Error(`Navigator expected layout "${from}", received "${String(layoutId)}"`);
   }
-  return { screens, active: screens.find((screen) => screen.id === activeId) };
+  return {
+    layoutId,
+    pathname: parent.pathname,
+    screens,
+    active: screens.find((screen) => screen.id === activeId),
+  };
 }
 
 export function validateOverrides(
