@@ -28,6 +28,18 @@ import {
   TabsStackAccounts,
   TabsStackHome,
 } from "@/experiments/navigation/NavigationExample";
+import {
+  ComposeScreen,
+  FeedItem,
+  FeedList,
+  LayoutScreen,
+  LifecycleScreen,
+  ScreenShell,
+  ScreenStack,
+  ScreenTabs,
+  SlowScreen,
+} from "@/experiments/navigation/ScreenExample";
+import { screenRestorationKey } from "@/experiments/navigation/screenLifecycle";
 import { Stack } from "@/experiments/navigation/Stack";
 import { Tabs } from "@/experiments/navigation/Tabs";
 
@@ -587,7 +599,101 @@ const headlessAccount = createRoute({
   },
 });
 
+const screensRoute = createRoute({
+  getParentRoute: () => navigationRoute,
+  path: "screens",
+  component: ScreenShell,
+});
+const screensIndex = createRoute({
+  getParentRoute: () => screensRoute,
+  path: "/",
+  beforeLoad: () => {
+    throw redirect({ to: "/experiments/navigation/screens/app/feed", replace: true });
+  },
+});
+const screensApp = createRoute({
+  getParentRoute: () => screensRoute,
+  path: "app",
+  component: ScreenTabs,
+  staticData: { navigation: { title: "Workspace" } },
+});
+const screensAppIndex = createRoute({
+  getParentRoute: () => screensApp,
+  path: "/",
+  beforeLoad: () => {
+    throw redirect({ to: "/experiments/navigation/screens/app/feed", replace: true });
+  },
+  staticData: { navigation: { tab: { hidden: true } } },
+});
+const screensFeed = createRoute({
+  getParentRoute: () => screensApp,
+  path: "feed",
+  component: ScreenStack,
+  staticData: { navigation: { title: "Feed" } },
+});
+const screensFeedIndex = createRoute({
+  getParentRoute: () => screensFeed,
+  path: "/",
+  component: FeedList,
+  staticData: { navigation: { title: "Feed" } },
+});
+const screensFeedItem = createRoute({
+  getParentRoute: () => screensFeed,
+  path: "$itemId",
+  // A different post is a different screen: remount instead of reusing local state.
+  remountDeps: ({ params }) => params,
+  component: FeedItem,
+  staticData: { navigation: { title: "Post" } },
+});
+const screensActivity = createRoute({
+  getParentRoute: () => screensApp,
+  path: "activity",
+  component: ScreenStack,
+  staticData: { navigation: { title: "Lifecycle" } },
+});
+const screensActivityIndex = createRoute({
+  getParentRoute: () => screensActivity,
+  path: "/",
+  component: LifecycleScreen,
+  staticData: { navigation: { title: "Lifecycle" } },
+});
+const screensActivitySlow = createRoute({
+  getParentRoute: () => screensActivity,
+  path: "slow",
+  loader: async ({ abortController }) => {
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, 1500);
+      abortController.signal.addEventListener(
+        "abort",
+        () => {
+          clearTimeout(timer);
+          resolve();
+        },
+        { once: true },
+      );
+    });
+  },
+  component: SlowScreen,
+  staticData: { navigation: { title: "Slow screen" } },
+});
+const screensSettings = createRoute({
+  getParentRoute: () => screensApp,
+  path: "settings",
+  component: LayoutScreen,
+  staticData: { navigation: { title: "Layout" } },
+});
+const screensCompose = createRoute({
+  getParentRoute: () => screensRoute,
+  path: "compose",
+  component: ComposeScreen,
+  staticData: { navigation: { title: "New post" } },
+});
+
 export const router = createRouter({
+  // Restore window and element scroll per history entry. A logical stack pop
+  // reuses the key of the entry it returns to (see screenLifecycle.ts).
+  scrollRestoration: true,
+  getScrollRestorationKey: screenRestorationKey,
   routeTree: rootRoute.addChildren([
     indexRoute,
     counterRoute,
@@ -624,6 +730,16 @@ export const router = createRouter({
         ]),
         nestedEdit,
         nestedChart,
+      ]),
+      screensRoute.addChildren([
+        screensIndex,
+        screensApp.addChildren([
+          screensAppIndex,
+          screensFeed.addChildren([screensFeedIndex, screensFeedItem]),
+          screensActivity.addChildren([screensActivityIndex, screensActivitySlow]),
+          screensSettings,
+        ]),
+        screensCompose,
       ]),
       headlessRoute.addChildren([
         headlessIndex,

@@ -1,0 +1,231 @@
+/*
+ * Screen-owned scrolling. The lab page is fixed to the dynamic viewport and
+ * every screen scrolls its own content region (compare Ionic's IonContent).
+ * The other navigation examples keep document scrolling.
+ */
+.nav-lab:has(.screen-shell) {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.screen-shell,
+.screen-tabs,
+.screen-tabs-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.screen {
+  display: grid;
+  flex: 1;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+  background: var(--background);
+}
+
+.screen-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.5rem;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.screen-header h1 {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.125rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.screen-header-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 44px;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 0.875rem;
+}
+
+.screen-content {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1rem clamp(1rem, 4vw, 2rem) 1.5rem;
+}
+
+.screen-content p {
+  max-width: 62ch;
+  line-height: 1.6;
+}
+
+.screen-footer {
+  padding: 0.75rem 1rem max(0.75rem, env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border);
+  background: var(--background);
+}
+
+/* Inside tabs, the tab bar is the bottom-most chrome and owns the inset. */
+.screen-tabs .screen-footer {
+  padding-bottom: 0.75rem;
+}
+
+.screen-tab-bar {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.5rem 0.5rem max(0.5rem, env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border);
+  background: var(--background);
+}
+
+@media (min-width: 720px) {
+  .screen-tabs {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 13rem;
+  }
+
+  .screen-tab-bar {
+    flex-direction: column;
+    padding: 0.75rem;
+    border-top: 0;
+    border-left: 1px solid var(--border);
+  }
+}
+
+.screen-note {
+  color: var(--muted-foreground);
+}
+
+.screen-list {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 40rem;
+}
+
+.screen-list a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  min-height: 48px;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.screen-list-meta {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+
+.screen-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  max-width: 62ch;
+  min-height: 44px;
+}
+
+.screen-check input {
+  margin-top: 0.3rem;
+}
+
+.screen-reply {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.screen-reply input,
+.screen-draft {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  /* 16px avoids iOS Safari zooming the page when the field is focused. */
+  font-size: 1rem;
+}
+
+.screen-reply button {
+  min-height: 44px;
+  padding-inline: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.screen-draft {
+  width: 100%;
+  max-width: 40rem;
+}
+
+.screen-probe {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.screen-probe h2 {
+  font-weight: 600;
+}
+
+.screen-status {
+  display: inline-block;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-weight: 600;
+}
+
+.screen-status[data-active="false"] {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
+.screen-log {
+  display: grid;
+  gap: 0.25rem;
+  font-family: ui-monospace, monospace;
+  font-size: 0.8125rem;
+}
+
+.screen-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 1rem;
+}
+
+.screen-facts dt {
+  font-weight: 600;
+}
+
+.screen-replies {
+  display: grid;
+  gap: 0.25rem;
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+
+/* Programmatic focus lands on headings; show the ring only for keyboard users. */
+.screen :focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+
+.screen [tabindex="-1"]:focus:not(:focus-visible) {
+  outline: none;
+}
