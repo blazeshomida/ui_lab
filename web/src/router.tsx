@@ -80,6 +80,74 @@ const stackDetail = createRoute({
   },
 });
 
+const historyRoute = createRoute({
+  getParentRoute: () => navigationRoute,
+  path: "stack-history",
+  component: () => <Stack backBehavior="history" />,
+});
+const historyIndex = createRoute({
+  getParentRoute: () => historyRoute,
+  path: "/",
+  staticData: { navigation: { title: "Accounts" } },
+  component: () => (
+    <DemoPage
+      title="Stack history"
+      description="Open a detail, push another entry, replace it, or reset the local trail. Browser Back remains independent."
+    >
+      <Link
+        className="nav-action"
+        to="/experiments/navigation/stack-history/$accountId"
+        params={{ accountId: "demo-01" }}
+      >
+        Open account 01
+      </Link>
+    </DemoPage>
+  ),
+});
+const historyDetail = createRoute({
+  getParentRoute: () => historyRoute,
+  path: "$accountId",
+  staticData: { navigation: { title: "Account details" } },
+  component: function HistoryDetail(): React.JSX.Element {
+    const { accountId } = historyDetail.useParams();
+    return (
+      <DemoPage
+        title={accountId}
+        description="Each logical entry belongs to this stack. The same concrete URL can be pushed explicitly more than once."
+      >
+        <div className="nav-example-grid">
+          <Stack.Link
+            action="push"
+            to="/experiments/navigation/stack-history/$accountId"
+            params={{ accountId: "demo-02" }}
+          >
+            Push account 02
+          </Stack.Link>
+          <Stack.Link
+            action="push"
+            to="/experiments/navigation/stack-history/$accountId"
+            params={{ accountId }}
+          >
+            Push duplicate
+          </Stack.Link>
+          <Stack.Link
+            action="replace"
+            to="/experiments/navigation/stack-history/$accountId"
+            params={{ accountId: "demo-03" }}
+          >
+            Replace with account 03
+          </Stack.Link>
+          <Stack.Link action="reset" to="/experiments/navigation/stack-history">
+            Reset to overview
+          </Stack.Link>
+          <Stack.Back count={2}>Back two entries</Stack.Back>
+          <Stack.PopToRoot>Pop to stack start</Stack.PopToRoot>
+        </div>
+      </DemoPage>
+    );
+  },
+});
+
 const tabsRoute = createRoute({
   getParentRoute: () => navigationRoute,
   path: "tabs",
@@ -224,7 +292,7 @@ const stackTabsEdit = createRoute({
 const nestedRoute = createRoute({
   getParentRoute: () => navigationRoute,
   path: "nested",
-  component: () => <Stack />,
+  component: () => <Stack backBehavior="history" />,
 });
 const nestedIndex = createRoute({
   getParentRoute: () => nestedRoute,
@@ -253,7 +321,7 @@ const nestedAppIndex = createRoute({
 const nestedAccounts = createRoute({
   getParentRoute: () => nestedApp,
   path: "accounts",
-  component: () => <Stack />,
+  component: () => <Stack backBehavior="history" />,
   staticData: { navigation: { title: "Accounts", tab: { icon: Wallet } } },
 });
 const nestedAccountsIndex = createRoute({
@@ -396,7 +464,7 @@ const nestedDraft = createRoute({
 const nestedStrategies = createRoute({
   getParentRoute: () => nestedApp,
   path: "strategies",
-  component: () => <Stack />,
+  component: () => <Stack backBehavior="history" />,
   staticData: { navigation: { title: "Strategies", tab: { icon: Layers } } },
 });
 const nestedStrategiesIndex = createRoute({
@@ -526,6 +594,7 @@ export const router = createRouter({
     navigationRoute.addChildren([
       navigationIndex,
       stackRoute.addChildren([stackIndex, stackDetail]),
+      historyRoute.addChildren([historyIndex, historyDetail]),
       tabsRoute.addChildren([tabsIndex, tabsActivity, tabsDisabled, tabsHidden, tabsDynamic]),
       tabsStackRoute.addChildren([
         tabsStackIndex,
