@@ -9,6 +9,7 @@ export interface StackRegion {
 
 export interface StackEntry {
   key: string;
+  restorationKey: string;
   index: number;
   screen: string;
   href: string;
@@ -17,7 +18,17 @@ export interface StackEntry {
 }
 
 export type StackTrail = readonly StackEntry[];
-export type StackAction = "push" | "replace" | "reset" | { popTo: string };
+export interface StackPopAction {
+  popTo: string;
+  restorationKey: string;
+  href: string;
+}
+
+export type StackAction = "push" | "replace" | "reset" | StackPopAction;
+
+export function stackPopAction(target: StackEntry): StackPopAction {
+  return { popTo: target.key, restorationKey: target.restorationKey, href: target.href };
+}
 
 const emptyTrail: StackTrail = [];
 
@@ -122,6 +133,7 @@ export function resolvedStackEntry(
 
   return {
     key,
+    restorationKey: screenRestorationKey(location),
     index: location.state["__TSR_index"],
     screen: JSON.stringify([child.routeId, child.pathname]),
     href: location.href,
@@ -149,6 +161,35 @@ export function stackIntent(region: StackRegion, source: string, action: StackAc
   return { region: JSON.stringify([region.layoutId, region.pathname]), source, action };
 }
 
+function readPopAction(action: unknown): StackPopAction | undefined {
+  if (
+    typeof action === "object" &&
+    action !== null &&
+    "popTo" in action &&
+    typeof action.popTo === "string" &&
+    action.popTo &&
+    "restorationKey" in action &&
+    typeof action.restorationKey === "string" &&
+    action.restorationKey &&
+    "href" in action &&
+    typeof action.href === "string" &&
+    safeHref(action.href)
+  )
+    return { popTo: action.popTo, restorationKey: action.restorationKey, href: action.href };
+  return undefined;
+}
+
+/** Browser entry identity and restoration identity differ after a logical pop. */
+export function screenRestorationKey(location: ParsedLocation): string {
+  const intent: unknown = location.state.uiLabStack;
+  if (typeof intent === "object" && intent !== null && "action" in intent) {
+    const action = readPopAction(intent.action);
+    // A redirected pop must not restore a different screen's cached position.
+    if (action?.href === location.href) return action.restorationKey;
+  }
+  return location.state["__TSR_key"] ?? location.href;
+}
+
 function readAction(
   value: unknown,
   key: string,
@@ -167,14 +208,7 @@ function readAction(
     return undefined;
   const action = value.action;
   if (action === "push" || action === "replace" || action === "reset") return action;
-  if (
-    typeof action === "object" &&
-    action !== null &&
-    "popTo" in action &&
-    typeof action.popTo === "string"
-  )
-    return { popTo: action.popTo };
-  return undefined;
+  return readPopAction(action);
 }
 
 const histories = new WeakMap<AnyRouter, Map<string, StackHistory>>();

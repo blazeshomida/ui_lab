@@ -5,10 +5,10 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { router } from "@/router";
 
-import { resolvedStackEntry, StackHistory, validStackEntry } from "./stackHistory";
+import { resolvedStackEntry, StackHistory, stackPopAction, validStackEntry } from "./stackHistory";
 
 function fixtureEntry(key: string, index: number, screen: string, href = screen): StackEntry {
-  return { key, index, screen, href, pathname: href, search: {} };
+  return { key, restorationKey: key, index, screen, href, pathname: href, search: {} };
 }
 
 const home = fixtureEntry("a", 0, "/home");
@@ -57,7 +57,9 @@ describe("stack location trail", () => {
       "duplicate",
     ]);
     expect(
-      keys(history.record(fixtureEntry("pop", 2, detail.screen), "duplicate", { popTo: "b" })),
+      keys(
+        history.record(fixtureEntry("pop", 2, detail.screen), "duplicate", stackPopAction(detail)),
+      ),
     ).toEqual(["a", "pop"]);
     expect(keys(history.record(detail))).toEqual(["a", "b"]);
   });
@@ -66,7 +68,9 @@ describe("stack location trail", () => {
     const history = new StackHistory();
     history.record(home);
     history.record(detail, "a");
-    expect(keys(history.record(other, "b", { popTo: "missing" }))).toEqual(["a", "b", "c"]);
+    expect(
+      keys(history.record(other, "b", stackPopAction(fixtureEntry("missing", 0, "/missing")))),
+    ).toEqual(["a", "b", "c"]);
     expect(keys(history.record(fixtureEntry("r", 2, home.screen), "c", "reset"))).toEqual(["r"]);
   });
 });

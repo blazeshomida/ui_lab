@@ -1,0 +1,66 @@
+name: Navigation browser
+
+on:
+  pull_request:
+    paths:
+      - "web/src/experiments/navigation/**"
+      - "web/src/router.tsx"
+      - "web/index.html"
+      - "web/tooling/browser/**"
+      - "web/pnpm-lock.yaml"
+      - ".github/workflows/navigation-browser.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: navigation-browser-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+        with:
+          working-directory: web
+          version-file: pnpm-workspace.yaml
+          node-version: "24"
+          cache: true
+          run-install: false
+
+      - name: Build
+        run: |
+          vp install --frozen-lockfile
+          pnpm build
+
+      - name: Install isolated browser tooling
+        run: |
+          python3 -m venv "$RUNNER_TEMP/browser-venv"
+          "$RUNNER_TEMP/browser-venv/bin/python" -m pip install playwright==1.62.0
+          "$RUNNER_TEMP/browser-venv/bin/python" -m playwright install --with-deps chromium
+
+      - name: Verify navigation in Chromium
+        run: |
+          pnpm preview --host 127.0.0.1 --port 4175 --strictPort > "$RUNNER_TEMP/ui-lab-preview.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; cat "$RUNNER_TEMP/ui-lab-preview.log"' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4175/ > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:4175/ > /dev/null
+          "$RUNNER_TEMP/browser-venv/bin/python" tooling/browser/navigation.py

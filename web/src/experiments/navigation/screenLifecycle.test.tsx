@@ -12,7 +12,7 @@ import {
   screenIdentityKey,
   screenRestorationKey,
 } from "./screenLifecycle";
-import { stackIntent } from "./stackHistory";
+import { resolvedStackEntry, stackIntent, StackHistory, stackPopAction } from "./stackHistory";
 
 const screens = "/experiments/navigation/screens";
 
@@ -54,6 +54,43 @@ describe("screen restoration key", () => {
     expect(screenRestorationKey({ ...location, state: { __TSR_index: 0 } })).toBe(location.href);
   });
 
+  it("preserves scroll and focus keys through repeated push and logical pop cycles", async () => {
+    const region = { layoutId: `${screens}/app/feed`, pathname: `${screens}/app/feed` };
+    const history = new StackHistory();
+    const first = await loaded(`${screens}/app/feed/item-01`);
+    const second = await loaded(`${screens}/app/feed/item-02`);
+    const firstLocation = first.state.location;
+    const original = resolvedStackEntry(firstLocation, first.state.matches, region);
+    if (!original) throw new Error("Expected the original screen entry");
+    history.record(original);
+    let target = original;
+
+    for (let cycle = 0; cycle < 2; cycle++) {
+      const nextLocation = {
+        ...second.state.location,
+        state: { __TSR_index: cycle + 1, __TSR_key: `push-${cycle}` },
+      };
+      const next = resolvedStackEntry(nextLocation, second.state.matches, region);
+      if (!next) throw new Error("Expected the pushed screen entry");
+      history.record(next, target.key, "push");
+
+      const action = stackPopAction(target);
+      const returnedLocation = {
+        ...firstLocation,
+        state: {
+          __TSR_index: cycle + 1,
+          __TSR_key: `return-${cycle}`,
+          uiLabStack: stackIntent(region, next.key, action),
+        },
+      };
+      const returned = resolvedStackEntry(returnedLocation, first.state.matches, region);
+      if (!returned) throw new Error("Expected the returned screen entry");
+      expect(history.record(returned, next.key, action)).toEqual([returned]);
+      expect(screenRestorationKey(returnedLocation)).toBe(original.key);
+      target = returned;
+    }
+  });
+
   it("reuses the target entry key for a logical stack pop only", async () => {
     const instance = await loaded(`${screens}/app/feed/item-02`);
     const location = instance.state.location;
@@ -62,12 +99,25 @@ describe("screen restoration key", () => {
       ...location,
       state: {
         ...location.state,
-        uiLabStack: stackIntent(region, "source-key", { popTo: "target-key" }),
+        uiLabStack: stackIntent(region, "source-key", {
+          popTo: "target-key",
+          restorationKey: "canonical-key",
+          href: location.href,
+        }),
       },
     };
-    expect(screenRestorationKey(popped)).toBe("target-key");
+    expect(screenRestorationKey(popped)).toBe("canonical-key");
 
-    for (const action of ["push", "replace", "reset", { popTo: "" }] as const) {
+    expect(screenRestorationKey({ ...popped, href: "/redirected" })).toBe(
+      popped.state["__TSR_key"],
+    );
+
+    for (const action of [
+      "push",
+      "replace",
+      "reset",
+      { popTo: "", restorationKey: "canonical-key", href: location.href },
+    ] as const) {
       const state = { ...popped.state, uiLabStack: stackIntent(region, "source-key", action) };
       expect(screenRestorationKey({ ...popped, state })).toBe(popped.state["__TSR_key"]);
     }

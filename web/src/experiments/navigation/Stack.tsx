@@ -8,7 +8,7 @@ import { ArrowLeft } from "lucide-react";
 import { createContext, useContext, useMemo } from "react";
 
 import { resolveStackOptions } from "./screens";
-import { stackIntent, useStackHistory, validStackEntry } from "./stackHistory";
+import { stackIntent, stackPopAction, useStackHistory, validStackEntry } from "./stackHistory";
 import { useNavigator, validateOverrides } from "./useNavigator";
 
 interface StackContextValue {
@@ -113,7 +113,7 @@ function StackBackLink({
         to={target.pathname}
         href={target.href}
         replace
-        state={{ uiLabStack: stackIntent(scope.region, scope.currentKey, { popTo: target.key }) }}
+        state={{ uiLabStack: stackIntent(scope.region, scope.currentKey, stackPopAction(target)) }}
         aria-label={
           label ??
           (children === undefined ? (root ? "Pop to stack start" : "Back within stack") : undefined)
