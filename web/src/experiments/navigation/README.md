@@ -248,14 +248,14 @@ function LiveQuote() {
 }
 ```
 
-| Part             | Element          | Owns                                                                                |
-| ---------------- | ---------------- | ----------------------------------------------------------------------------------- |
-| `Screen`         | `section`        | Boundary identity, focus target, activation context; a labelled region              |
-| `Screen.Header`  | `header`         | Screen-owned chrome, such as a title with `Stack.Back` or actions                   |
-| `Screen.Content` | `div`            | The independent scroll container, with a `data-scroll-restoration-id` per screen    |
-| `Screen.Footer`  | `footer`         | Pinned actions. It pads the bottom safe area only when nothing is below it          |
-| `useScreenActive`| hook             | Whether the router's current or in-flight location still contains this screen       |
-| `scrollActiveScreenToTop` | function | Tab reselection for screen-owned scrolling, passed as `Tabs.Root onScrollToTop`     |
+| Part                      | Element   | Owns                                                                             |
+| ------------------------- | --------- | -------------------------------------------------------------------------------- |
+| `Screen`                  | `section` | Boundary identity, focus target, activation context; a labelled region           |
+| `Screen.Header`           | `header`  | Screen-owned chrome, such as a title with `Stack.Back` or actions                |
+| `Screen.Content`          | `div`     | The independent scroll container, with a `data-scroll-restoration-id` per screen |
+| `Screen.Footer`           | `footer`  | Pinned actions. It pads the bottom safe area only when nothing is below it       |
+| `useScreenActive`         | hook      | Whether the router's current or in-flight location still contains this screen    |
+| `scrollActiveScreenToTop` | function  | Tab reselection for screen-owned scrolling, passed as `Tabs.Root onScrollToTop`  |
 
 Navigator chrome that persists across screens, such as the tab bar or the Phase 1 shared stack header, stays outside `Screen`. Screen-specific chrome goes inside, as in Ionic, where each routed view is an `IonPage` with its own `IonHeader`, `IonContent` and `IonFooter`. The example uses screen-owned headers in a headless stack. The default `<Stack />` header and document scrolling of the earlier examples are unchanged; `Screen` is opt-in.
 
@@ -278,9 +278,9 @@ screens                 root Stack.Root (backBehavior="history")
 
 **Installed source facts** (`@tanstack/router-core@1.172.0`, `src/scroll-restoration.ts` and `router.ts`, tag commit `b8fbe03`):
 
-- The router always installs its render-time scroll handler. Without `scrollRestoration: true`, every push, replace *and* browser traversal reset the window to the top, so browser Back lost the previous position in all earlier examples.
+- The router always installs its render-time scroll handler. Without `scrollRestoration: true`, every push, replace _and_ browser traversal reset the window to the top, so browser Back lost the previous position in all earlier examples.
 - With it enabled, the cache is keyed by `getScrollRestorationKey(location)` (default `__TSR_key`, falling back to `href`), held in memory and written to `sessionStorage` (`tsr-scroll-restoration-v1_3`) on `pagehide`, so it survives reload.
-- A capturing `scroll` listener tracks *any* element that scrolled. An element is identified by `data-scroll-restoration-id`, otherwise by an `nth-child` selector path. Positions are snapshotted in `onBeforeLoad` and restored in `onRendered`.
+- A capturing `scroll` listener tracks _any_ element that scrolled. An element is identified by `data-scroll-restoration-id`, otherwise by an `nth-child` selector path. Positions are snapshotted in `onBeforeLoad` and restored in `onRendered`.
 - On a new navigation, positions of elements that are still in the DOM are **copied from the previous entry to the new one** unless they match `scrollToTopSelectors`. A layout-level scroll container shared by several screens would therefore carry one screen's position onto the next.
 - The function form of `scrollRestoration` returns before the top-of-page and hash handling, so gating restoration by route would also stop pushes on other routes from resetting scroll.
 
@@ -296,12 +296,12 @@ screens                 root Stack.Root (backBehavior="history")
 
 Focus is planned by a pure function and applied by a router-level subscriber that the first rendered `Screen` installs once per router, the same pattern TanStack uses for scroll restoration. Pages without a `Screen` are untouched.
 
-| Situation after a rendered navigation                                    | Focus                                                   |
-| ------------------------------------------------------------------------ | ------------------------------------------------------- |
-| Initial load, reload, same history key, or same screen (search/hash)     | Unchanged                                               |
-| Returning to a known entry (browser traversal or logical pop)            | The control focused when the entry was left, then announce the screen |
-| The focused control survived, e.g. a tab trigger or persistent header    | Kept; the new screen's label is announced in a polite status region |
-| The focused control was removed with the previous screen                 | The destination's `[data-screen-focus]` or first `h1`, else the screen |
+| Situation after a rendered navigation                                 | Focus                                                                  |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Initial load, reload, same history key, or same screen (search/hash)  | Unchanged                                                              |
+| Returning to a known entry (browser traversal or logical pop)         | The control focused when the entry was left, then announce the screen  |
+| The focused control survived, e.g. a tab trigger or persistent header | Kept; the new screen's label is announced in a polite status region    |
+| The focused control was removed with the previous screen              | The destination's `[data-screen-focus]` or first `h1`, else the screen |
 
 Programmatic focus uses `preventScroll` and runs after TanStack's `onRendered` scroll handler, so focus never fights restoration. Non-focusable headings receive `tabindex="-1"` on demand, and the ring follows `:focus-visible`. The recorded control is a child-index path within the innermost screen, kept in memory per restoration key; if the path no longer resolves to a focusable element, focus goes to the heading.
 
@@ -311,14 +311,14 @@ Focusing the heading rather than the whole region avoids screen readers reading 
 
 Screen identity is the matched route ID plus its concrete pathname, the same identity Phase 3 uses for stack entries. `useScreenActive()` is true while the router's current or in-flight target location still contains that identity.
 
-| Event                                                | Mounted | Active |
-| ---------------------------------------------------- | ------- | ------ |
-| Screen rendered and settled                          | Yes     | Yes    |
-| Navigation away started; destination loader pending  | Yes     | **No** |
-| Navigation held by a blocker (location unchanged)    | Yes     | Yes    |
-| Search or hash change on the same screen             | Yes     | Yes    |
-| Destination rendered                                 | No      | n/a    |
-| Same route, different parameter (default TanStack)   | Same instance | No, then Yes |
+| Event                                               | Mounted       | Active       |
+| --------------------------------------------------- | ------------- | ------------ |
+| Screen rendered and settled                         | Yes           | Yes          |
+| Navigation away started; destination loader pending | Yes           | **No**       |
+| Navigation held by a blocker (location unchanged)   | Yes           | Yes          |
+| Search or hash change on the same screen            | Yes           | Yes          |
+| Destination rendered                                | No            | n/a          |
+| Same route, different parameter (default TanStack)  | Same instance | No, then Yes |
 
 Without retention, activation and mounting coincide except during pending navigation; the Lifecycle tab's probe pauses its timer while the slow screen's loader runs and logs the unmount only when the destination renders. The definitions are designed to remain valid when Phase 6 keeps inactive screens mounted.
 
