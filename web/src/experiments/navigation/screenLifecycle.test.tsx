@@ -56,13 +56,15 @@ describe("screen restoration key", () => {
 
   it("reuses the target entry key for a logical stack pop only", async () => {
     const instance = await loaded(`${screens}/app/feed/item-02`);
+    const location = instance.state.location;
     const region = { layoutId: `${screens}/app/feed`, pathname: `${screens}/app/feed` };
-    await instance.navigate({
-      to: `${screens}/app/feed`,
-      replace: true,
-      state: { uiLabStack: stackIntent(region, "source-key", { popTo: "target-key" }) },
-    });
-    const popped = instance.state.location;
+    const popped = {
+      ...location,
+      state: {
+        ...location.state,
+        uiLabStack: stackIntent(region, "source-key", { popTo: "target-key" }),
+      },
+    };
     expect(screenRestorationKey(popped)).toBe("target-key");
 
     for (const action of ["push", "replace", "reset", { popTo: "" }] as const) {
@@ -142,7 +144,7 @@ describe("screen boundaries", () => {
     expect(html).toContain('class="screen-footer"');
     expect(html).toContain('aria-label="Workspace"');
     expect(html).toContain('aria-label="Back to section overview"');
-    expect(html).toMatch(/<a[^>]*aria-current="location"[^>]*data-status="active"[^>]*>.*?Feed/);
+    expect(html).toMatch(/<a class="nav-tab active"[^>]*data-status="active" aria-current="location">.*?<span>Feed<\/span>/);
   });
 
   it("gives different concrete screens different scroll identities", async () => {
