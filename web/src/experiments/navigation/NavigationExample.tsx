@@ -27,6 +27,7 @@ export function NavigationIndex() {
       <p>Explore route-owned presentation boundaries. All destinations use the browser URL.</p>
       <div className="nav-example-grid">
         <Link to="/experiments/navigation/stack">Standalone stack</Link>
+        <Link to="/experiments/navigation/stack-history">Stack history policies</Link>
         <Link to="/experiments/navigation/tabs">Standalone tabs</Link>
         <Link to="/experiments/navigation/tabs-stack">Stack within tabs</Link>
         <Link to="/experiments/navigation/stack-tabs">Tabs within stack</Link>
@@ -294,7 +295,7 @@ export function NestedStrategies() {
   return (
     <DemoPage
       title="Strategies"
-      description="This tab has a separate stack boundary, not an independent history yet."
+      description="This tab has its own scoped stack trail, separate from browser history."
     >
       <Link
         className="nav-action"

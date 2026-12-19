@@ -1,4 +1,4 @@
-# Web navigation experiment: static regions and tab location persistence
+# Web navigation experiment: static regions, tab persistence and stack trails
 
 Open `/experiments/navigation` after starting the web SPA. This is a UI Lab experiment, not a stable public package or a new router.
 
@@ -12,6 +12,7 @@ Open `/experiments/navigation` after starting the web SPA. This is a UI Lab expe
 | Example                     | Entry path relative to `/experiments/navigation` |
 | --------------------------- | ------------------------------------------------ |
 | Standalone stack            | `/stack`                                         |
+| Stack history policies      | `/stack-history`                                 |
 | Standalone tabs             | `/tabs`                                          |
 | Stack within tabs           | `/tabs-stack`                                    |
 | Tabs within stack           | `/stack-tabs`                                    |
@@ -83,7 +84,7 @@ TanStack is the routing authority. A region reads the nearest route with `useMat
 
 In the nested example, `nested/app/accounts/demo-01/trades/trade-01` has an Accounts stack header and the Accounts tab selected. A root-stack sibling such as `nested/edit/demo-01` replaces the entire tab region. Browser history returns to the previous URL as normal.
 
-The static Back link has **Up-to-overview semantics** (ordinary link/push), not `history.back()` and not a native stack pop. It is absent at the index and when there is no safely constructible index URL. Normal browser Back/Forward is untouched. Tabs use the policies below for restoration and reselection, while browser history remains the routing authority.
+The default Back link has **Up-to-overview semantics** (ordinary link/push), not `history.back()` and not a native stack pop. The opt-in stack-history experiment below adds scoped pop behavior without changing the default. It is absent at the index and when there is no safely constructible index URL. Normal browser Back/Forward is untouched. Tabs use the policies below for restoration and reselection, while browser history remains the routing authority.
 
 ## Tab location persistence
 
@@ -110,7 +111,7 @@ The memory listens for TanStack's `onResolved` event and seeds already committed
 
 Restoration replaces the actual anchor href so the URL can be copied, opened separately, or activated by ordinary TanStack links. Masked, externally rewritten, or external resolved locations are not recorded. Triggers with explicit href, route masking, full-document navigation, external destinations, functional params or explicit history state keep their authored behavior rather than applying restoration/reselection. The trigger's screen name must still correspond to its authored destination branch.
 
-Synchronous validation cannot predict a data-dependent loader, guard or redirect. If a previously good URL later redirects out of its branch, the saved URL may be retried on the next switch; no automatic retry loop or speculative fallback overrides the router. Full validation of dynamically invalidated destinations remains open. This implementation does not replay location history state, model independent tab histories, retain inactive React trees, or provide general per-screen scroll restoration.
+Synchronous validation cannot predict a data-dependent loader, guard or redirect. If a previously good URL later redirects out of its branch, the saved URL may be retried on the next switch; no automatic retry loop or speculative fallback overrides the router. Full validation of dynamically invalidated destinations remains open. Tab location restoration does not replay history state, model independent tab histories, retain inactive React trees, or provide general per-screen scroll restoration. Stack trails are a separate opt-in experiment.
 
 Responsive changes are CSS-only; they do not unmount the navigator. Default layouts use document scrolling, safe-area padding and a sticky bottom bar. The default document scroll action is verified; custom containers can opt in through the callback. Dedicated keyboard/visual viewport handling, focus transfer after navigation, and per-screen scroll restoration still need research and tests. TanStack's [scroll restoration](https://tanstack.com/router/latest/docs/framework/react/guide/scroll-restoration) supports history-entry keys and element scroll positions, a separate concern from remembering which destination to open. The root router's global restoration policy has not been changed. Loading, errors, redirects, and blocking are still handled by TanStack's outlet/link behavior; the nested example now includes redirect, not-found, slow-load and unsaved-draft fixtures. Production hosts must provide the customary SPA fallback for deep links.
 
@@ -149,10 +150,72 @@ The following Phase 2 scenarios passed against both the development server and p
 - In the unsaved-draft fixture, verify Stay cancels a tab switch and Leave permits it. Return to the draft URL and verify its checkbox state is not retained.
 - In the headless example, switch between the explicit parameterized Account and Reports destinations, change switching/reselection policies, use Enter and Control-click, copy/open the resolved href separately, and refresh to start a fresh memory session.
 
+## Phase 3: opted-in stack trails
+
+The original overview link remains the default. Opt in independently at each layout:
+
+```tsx
+<Stack backBehavior="history" />
+```
+
+Headless composition accepts the same option. Within its region, normal TanStack links work, and explicit action links allow typed destinations:
+
+```tsx
+<Stack.Link
+  action="push"
+  to="/experiments/navigation/stack-history/$accountId"
+  params={{ accountId: "demo-02" }}
+>
+  Open another account
+</Stack.Link>
+<Stack.Back />
+<Stack.Back count={2}>Back two entries</Stack.Back>
+<Stack.PopToRoot>Return to stack start</Stack.PopToRoot>
+```
+
+| Action                        | Local stack trail                                                                    | Browser history        |
+| ----------------------------- | ------------------------------------------------------------------------------------ | ---------------------- |
+| Ordinary Link                 | Append a different direct screen, or update current screen on same-screen navigation | TanStack Link behavior |
+| `Stack.Link action="push"`    | Append an entry, even at the exact same URL                                          | Push                   |
+| `Stack.Link action="replace"` | Replace the current entry                                                            | Replace                |
+| `Stack.Link action="reset"`   | Start a new trail with the resolved destination                                      | Replace                |
+| `Stack.Back`                  | Return to previous known location and truncate the local trail                       | Replace                |
+| `Stack.Back count={2}`        | Return two entries if the destination is available                                   | Replace                |
+| `Stack.PopToRoot`             | Return to the first observed entry in this stack trail                               | Replace                |
+| Browser Back/Forward          | Recover the trail snapshot for a recognized history entry                            | Native traversal       |
+
+A stack action's destination is an actual anchor URL; regular and modified clicks retain Link behavior. `Stack.Link` owns the history state marker and replacement option; author-supplied `state` and `replace` are rejected by the type contract, and ordinary `Link` is available when needed. Explicit full-document, masked and href links are not annotated with stack intent. Like Tabs.Trigger, the Link destination is typed against the registered route tree, not restricted at compile time to the enclosing region; a cross-region action has ordinary routing semantics but cannot create an entry in that originating stack.
+
+**A local pop is not browser traversal.** Calling `history.back()` blindly can exit a direct-entry stack or switch tabs. Asking the browser to jump to a known entry is also unsafe if it has been replaced or intervening entries belong to another region. The chosen experiment navigates through TanStack with replacement instead. Earlier browser entries may remain reachable (even after a logical reset); browser Back and Forward can restore earlier stack snapshots. We do not delete browser history or synthesize a second router.
+
+Stack scope is the layout route ID and its concrete pathname; each entry has the installed TanStack history entry key (`__TSR_key`) and index (`__TSR_index`), direct screen identity (matched child route ID and concrete child pathname), and full resolved location. In a parent stack, navigating inside a child layout updates its top location instead of growing the parent's trail. A different concrete parameterized screen creates a different entry; search/hash changes on the same immediate screen update the top unless explicitly pushed. Explicit push changes the scoped history state marker even for duplicate URLs, which prevents the installed router from coalescing the same-URL navigation. Duplicate entries are not duplicate mounted React components.
+
+Each observed browser entry stores an immutable trail snapshot in router-scoped session memory. An existing entry key selects its snapshot on browser traversal. New in-region entries derive from the previously resolved entry, with push/replace decided by index and screen identity; explicit action annotations are scoped to the particular source entry and region. A suspended stack restores its last trail if the resolved URL exactly matches its previous top (as when a parent tab restores the last location). Other direct arrivals begin a new trail. This is intentionally not a complete independent navigation history model, and switching/reselecting tabs only applies tab location policies; it does not dispatch stack reset or pop actions. In particular, the existing active-tab root link may append an ordinary stack destination. Coordinating such policies without inter-navigator coupling needs additional design.
+
+Only resolved successful locations are recorded. Candidate pop URLs are synchronously revalidated against the exact region and screen; actual navigations retain TanStack guards, blockers, loaders and redirects. A lone detail screen entered directly has no guessed browser predecessor: the Back action falls back to a discoverable index using replacement and a logical reset, or is absent if no safe index exists. A multi-pop with no valid target is omitted. Pop to root means the first observed entry, not necessarily the route index. Failed/redirected destinations cannot be preflighted fully; a redirected final URL that differs from the pop target is treated as normal navigation, not a successful pop. Stack actions emitted before the current entry resolves have ordinary Link behavior rather than an annotated trail mutation.
+
+### Feasibility and evidence
+
+- [React Navigation stack actions](https://reactnavigation.org/docs/stack-actions/) distinguish push, replacement, pop and parameterized identity. Its native state model is inspiration, not a dependency.
+- [TanStack history types](https://tanstack.com/router/latest/docs/guide/history-types) and [navigation blocking](https://tanstack.com/router/latest/docs/guide/navigation-blocking) describe the browser-backed abstraction. The installed History 1.162.5 source exposes keyed/indexed history state and push/replace; Router Core 1.172.0 `router.ts` compares href **and user history state** before coalescing navigation, and `load-client.ts` emits `onResolved` after commit. These are version-sensitive implementation details; the public link, state and event APIs are the contract.
+- `stackHistory.test.ts` exercises known-key traversal, scoped restore, different and same-screen pushes, replacement, duplicate entry identity, logical pop/reset, route-backed identity, masked/failed/unrelated destinations, and scope validation. `navigation.test.tsx` checks typed stack destinations, mandatory params and reserved action props.
+
+Phase 3 verification: `pnpm run ready` passed formatting, lint/type checking, all 28 tests across five files and the production build (the pre-existing shadcn Fast Refresh warning remains). The following checks passed against development and production preview using Playwright 1.62.1 and isolated Chromium 158.0.1, without page exceptions:
+
+- At `/stack-history`, open account 01, push account 02 and explicitly push the duplicate URL. Verify Back targets the previous logical entry and browser history length grows for explicit pushes.
+- Replace with account 03, use Back then Back two entries; verify logical pops and replacement leave browser history length unchanged. Browser Back/Forward recovers known snapshots.
+- Pop to stack start, reset to overview, and open `/stack-history/demo-02` directly; verify the index fallback.
+- At `/nested/app/accounts`, open account and trade details, select Orders to change search/hash, switch Strategies and return to Accounts; verify the previous Account location is still available as Back. Open Edit account and use root-stack Back to return to the complete tab interface.
+- Navigate from Accounts to Unsaved draft, mark it dirty, try Stack Back and choose Stay; verify the URL and target remain unchanged. Repeat and choose Leave; verify the pop succeeds.
+
+The implementation preserves browser URL history but does not claim native-style history eviction or focus restoration.
+
+Remaining limitations: no bounded snapshot eviction, no reload persistence, no arbitrary screen retention, no history-state replay for arbitrary business data, no full data-dependent validation of pop targets, no modal/sheet dismissal or animation. Same-URL duplicates do not force React remounts. Parametric layout region isolation is based on actual matched pathname and route ID. The exported underscored TanStack key/index/notFound fields must be revisited on dependency updates.
+
 ## Next phases (not implemented)
 
-1. Evaluate independent tab/stack histories separately from browser history. Define stack identity, pop/reset versus ordinary Up links, unsaved-change blocking, and safe direct-entry behavior.
+1. Refine independent stack semantics, particularly when a tab root is reselected, exact failure/redirect handling, arbitrary entry targets, bounded memory and scroll/focus identity. Evaluate whether explicit history-only actions are warranted before adding more navigation surface.
 2. Decide per-location scroll/focus and component retention policy independently. Retaining React Activity alone cannot supply previous route match contexts.
-3. Add modal presentations, view transitions, and eventually interruptible Motion gestures only when their state and lifecycle contracts have tests.
+3. Add modal presentations, view transitions, and eventually interruptible Motion gestures after their state and lifecycle contracts have tests.
 
 Treat this experiment as an API candidate. Do not extract it to a standalone package or add compilation until real consumers justify it.

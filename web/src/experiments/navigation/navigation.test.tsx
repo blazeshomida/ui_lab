@@ -59,6 +59,26 @@ describe("static navigation contracts", () => {
     ).toBeObject();
   });
 
+  it("preserves typed stack action destinations", () => {
+    expectTypeOf(
+      <Stack.Link
+        action="push"
+        to="/experiments/navigation/stack-history/$accountId"
+        params={{ accountId: "demo-01" }}
+      />,
+    ).toBeObject();
+    expectTypeOf(
+      // @ts-expect-error missing required account parameter
+      <Stack.Link action="push" to="/experiments/navigation/stack-history/$accountId" />,
+    ).toBeObject();
+    // @ts-expect-error unknown route does not become valid through a stack action
+    expectTypeOf(<Stack.Link action="reset" to="/missing" />).toBeObject();
+    expectTypeOf(
+      // @ts-expect-error action owns the history replacement option
+      <Stack.Link action="push" to="/experiments/navigation/stack-history" replace />,
+    ).toBeObject();
+  });
+
   it("preserves TanStack link destination, params and search checking", () => {
     expectTypeOf(
       <Tabs.Trigger
