@@ -1,4 +1,8 @@
-import type { AnyRouteMatch, AnyRouter, ParsedLocation } from "@tanstack/react-router";
+import type { AnyRouteMatch, AnyRouter } from "@tanstack/react-router";
+
+import { screenRestorationKey } from "./stackHistory";
+
+export { screenRestorationKey } from "./stackHistory";
 
 /**
  * Concrete screen identity: the route that renders the screen and its
@@ -30,31 +34,6 @@ export function isScreenActive(
   return target.some(
     (match) => match.routeId === identity.routeId && match.pathname === identity.pathname,
   );
-}
-
-function readPopTarget(intent: unknown): string | undefined {
-  if (typeof intent !== "object" || intent === null || !("action" in intent)) return undefined;
-  const action = intent.action;
-  if (
-    typeof action === "object" &&
-    action !== null &&
-    "popTo" in action &&
-    typeof action.popTo === "string" &&
-    action.popTo
-  )
-    return action.popTo;
-  return undefined;
-}
-
-/**
- * Key for TanStack's scroll restoration cache and for focus restoration.
- * By default this is TanStack's history entry key. A logical stack pop
- * (Phase 3 `Stack.Back`) replaces the current entry with a new key, so it
- * reuses the key of the entry it returns to; the screen then restores the
- * scroll and focus it had when it was left.
- */
-export function screenRestorationKey(location: ParsedLocation): string {
-  return readPopTarget(location.state.uiLabStack) ?? location.state["__TSR_key"] ?? location.href;
 }
 
 /** Path from a screen element to a focused descendant, as child indices. */
