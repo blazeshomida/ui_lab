@@ -19,7 +19,7 @@ jobs:
       contents: write
     defaults:
       run:
-        working-directory: react
+        working-directory: web
 
     steps:
       - name: Checkout
@@ -30,7 +30,7 @@ jobs:
       - name: Setup Vite+
         uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
         with:
-          working-directory: react
+          working-directory: web
           version-file: pnpm-workspace.yaml
           node-version: "24"
           cache: false
@@ -39,7 +39,7 @@ jobs:
       - name: Install dependencies
         run: vp install --frozen-lockfile
 
-      - name: Format React project
+      - name: Format web project
         run: vp fmt
 
       - name: Verify formatted project
@@ -50,7 +50,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git add -u -- react
+          git add -u -- web
           if git diff --cached --quiet; then
             echo "No formatting changes."
             exit 0
@@ -58,6 +58,6 @@ jobs:
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "style(react): 🎨 format source"
+          git commit -m "style(web): 🎨 format source"
           gh auth setup-git
           git push origin "HEAD:${GITHUB_REF}"
