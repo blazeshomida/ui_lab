@@ -144,7 +144,9 @@ describe("screen boundaries", () => {
     expect(html).toContain('class="screen-footer"');
     expect(html).toContain('aria-label="Workspace"');
     expect(html).toContain('aria-label="Back to section overview"');
-    expect(html).toMatch(/<a class="nav-tab active"[^>]*data-status="active" aria-current="location">.*?<span>Feed<\/span>/);
+    expect(html).toMatch(
+      /<a class="nav-tab active"[^>]*data-status="active" aria-current="location">.*?<span>Feed<\/span>/,
+    );
   });
 
   it("gives different concrete screens different scroll identities", async () => {
