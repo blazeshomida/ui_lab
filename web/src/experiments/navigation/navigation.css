@@ -204,3 +204,34 @@
     text-align: start;
   }
 }
+
+.nav-policy-controls {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0.75rem 1rem;
+  gap: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.nav-policy-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+}
+
+.nav-policy-controls select,
+.nav-blocker button {
+  min-height: 44px;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.nav-blocker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}

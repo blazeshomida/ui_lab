@@ -1,4 +1,4 @@
-# Static web navigation experiment
+# Web navigation experiment: static regions and tab location persistence
 
 Open `/experiments/navigation` after starting the web SPA. This is a UI Lab experiment, not a stable public package or a new router.
 
@@ -20,7 +20,7 @@ Open `/experiments/navigation` after starting the web SPA. This is a UI Lab expe
 
 ## API decisions
 
-A layout can return `<Stack />` or `<Tabs />`. No screen registrations, custom compiler, file router, history model or animation dependency are required.
+A layout can return `<Stack />` or `<Tabs />`. No screen registrations, custom compiler, file router, separate navigation history or animation dependency are required.
 
 For explicit overrides, use the layout's registered route ID and an object keyed by **immediate relative route ID**, not URL:
 
@@ -54,7 +54,7 @@ Precedence is fallback title/label and built-in defaults, navigator-level option
 A custom layout can use normal DOM and layout CSS with the headless parts:
 
 ```tsx
-<Tabs.Root>
+<Tabs.Root switchBehavior="restore">
   <Tabs.List aria-label="Workspace navigation">
     <Tabs.Trigger screen="_reports" to="/experiments/navigation/headless/reports">
       Reports
@@ -83,9 +83,36 @@ TanStack is the routing authority. A region reads the nearest route with `useMat
 
 In the nested example, `nested/app/accounts/demo-01/trades/trade-01` has an Accounts stack header and the Accounts tab selected. A root-stack sibling such as `nested/edit/demo-01` replaces the entire tab region. Browser history returns to the previous URL as normal.
 
-The static Back link has **Up-to-overview semantics** (ordinary link/push), not `history.back()` and not a native stack pop. It is absent at the index and when there is no safely constructible index URL. Normal browser Back/Forward is untouched. Tabs link to their root destination, including on reselection. No separate scroll-to-top or location restoration behavior is implemented yet.
+The static Back link has **Up-to-overview semantics** (ordinary link/push), not `history.back()` and not a native stack pop. It is absent at the index and when there is no safely constructible index URL. Normal browser Back/Forward is untouched. Tabs use the policies below for restoration and reselection, while browser history remains the routing authority.
 
-Responsive changes are CSS-only; they do not unmount the navigator. Default layouts use document scrolling, safe-area padding and a sticky bottom bar. Custom scroll containers, dedicated keyboard/visual viewport handling, focus transfer after navigation, and per-screen scroll restoration still need dedicated research and interaction tests. The experiment delegates route loading, errors, redirects, and blockers to TanStack's outlet/link behavior, without intercepting clicks or browser history. Only the headless index redirect is explicitly exercised here; blockers, asynchronous loaders, interrupted navigation, and error boundaries need additional scenario tests. Production hosts must provide the customary SPA fallback for deep links.
+## Tab location persistence
+
+Both the default and headless roots accept the same options:
+
+```tsx
+<Tabs switchBehavior="restore" reselectBehavior="pop-to-root-or-scroll-to-top" />
+```
+
+| Policy                                                      | Behavior                                                                                               |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `switchBehavior="reset"` (default)                          | Link to the authored or discovered root on each switch.                                                |
+| `switchBehavior="restore"`                                  | Link to the last successfully resolved location in the destination branch; otherwise link to its root. |
+| `reselectBehavior="pop-to-root-or-scroll-to-top"` (default) | Navigate to the root if the current URL differs; scroll to the top when already there.                 |
+| `reselectBehavior="pop-to-root"`                            | Navigate to the root, or do nothing if already there.                                                  |
+| `reselectBehavior="scroll-to-top"`                          | Scroll the current screen to the top without changing the URL.                                         |
+| `reselectBehavior="none"`                                   | Do nothing on ordinary activation of the active tab.                                                   |
+
+"Pop to root" is currently a destination link with ordinary TanStack history behavior, **not** a native stack pop. Root equality includes search and hash. The default scroll action calls `window.scrollTo`; a headless root can supply `onScrollToTop` to scroll its own container instead. Only an ordinary activation of an active, resolved destination is intercepted for scrolling or no action. Modified clicks, target links, caller-cancelled events, and normal browser history are not intercepted by these policies.
+
+Memory stores one successful concrete location (including params, search and hash encoded in the URL) per immediate child, keyed by the layout route ID and concrete layout pathname. It is scoped to the current router instance, survives unmounting the navigator, and is discarded on a page reload. There is no separate active index, history stack, persistent storage or retained React screen. A router-scoped map has one entry per visited layout-path/tab pair; no eviction policy for large numbers of parameterized layout instances has been added yet.
+
+The memory listens for TanStack's `onResolved` event and seeds already committed matches on mount. Pending, interrupted, failed and unrelated matches do not replace a good location. A saved destination that resolves unsuccessfully in its own branch is forgotten. Synchronous route matching checks that a remembered URL still matches the same concrete region and child, and passes param/search validation; otherwise the link falls back to its root. The final destination of a same-branch redirect is remembered, not its requested URL. Cross-branch redirects are attributed only to the final branch.
+
+Restoration replaces the actual anchor href so the URL can be copied, opened separately, or activated by ordinary TanStack links. Masked, externally rewritten, or external resolved locations are not recorded. Triggers with explicit href, route masking, full-document navigation, external destinations, functional params or explicit history state keep their authored behavior rather than applying restoration/reselection. The trigger's screen name must still correspond to its authored destination branch.
+
+Synchronous validation cannot predict a data-dependent loader, guard or redirect. If a previously good URL later redirects out of its branch, the saved URL may be retried on the next switch; no automatic retry loop or speculative fallback overrides the router. Full validation of dynamically invalidated destinations remains open. This implementation does not replay location history state, model independent tab histories, retain inactive React trees, or provide general per-screen scroll restoration.
+
+Responsive changes are CSS-only; they do not unmount the navigator. Default layouts use document scrolling, safe-area padding and a sticky bottom bar. The default document scroll action is verified; custom containers can opt in through the callback. Dedicated keyboard/visual viewport handling, focus transfer after navigation, and per-screen scroll restoration still need research and tests. TanStack's [scroll restoration](https://tanstack.com/router/latest/docs/framework/react/guide/scroll-restoration) supports history-entry keys and element scroll positions, a separate concern from remembering which destination to open. The root router's global restoration policy has not been changed. Loading, errors, redirects, and blocking are still handled by TanStack's outlet/link behavior; the nested example now includes redirect, not-found, slow-load and unsaved-draft fixtures. Production hosts must provide the customary SPA fallback for deep links.
 
 ## Feasibility evidence
 
@@ -94,24 +121,38 @@ Locked versions: TanStack React Router 1.171.0, Router Core 1.172.0, History 1.1
 - `@tanstack/react-router/src/useMatch.tsx`, `Matches.tsx` and `Match.tsx`: nearest route and child match context; outlet renders the next route with router-managed match boundaries.
 - `@tanstack/react-router/src/link.tsx` and `typePrimitives.ts`: `createLink` retains the generic link signature; `ValidateLinkOptions` and arrays are useful for future structured destination configuration, but unnecessary for this compound link.
 - `@tanstack/router-core/src/route.ts`, `routeInfo.ts`: typed direct children and route IDs, runtime parent/child relationships, normalized `to` and static metadata.
+- `@tanstack/react-router/src/Transitioner.tsx` and `@tanstack/router-core/src/load-client.ts`: `onResolved` follows committed navigation rather than an in-flight location. See [router events](https://tanstack.com/router/latest/docs/framework/react/api/router/RouterEventsType).
+- `@tanstack/router-core/src/router.ts` and match types: synchronous `matchRoutes` validation and concrete href resolution. The exported match field `_notFound` distinguishes global 404s in this installed release; its underscored name is a version-specific boundary to revisit on upgrades. The href override with typed `createLink` was validated against the installed implementation.
 - [TanStack child matches](https://tanstack.com/router/latest/docs/api/router/useChildMatchesHook), [Expo screen discovery](https://github.com/expo/expo/blob/main/packages/expo-router/src/useScreens.tsx), [Expo layout context](https://github.com/expo/expo/blob/main/packages/expo-router/src/layouts/withLayoutContext.tsx), [Ionic nested tab outlets](https://ionicframework.com/docs/react/navigation), and [Base UI composition](https://base-ui.com/react/handbook/composition): prior art, not code dependencies or exact interface commitments.
 
-`feasibility.test.tsx` exercises an independent route tree, index/pathless/parameterized routes, direct child inference and conservative automatic destinations. `navigation.test.tsx` includes positive/negative compile-time checks and renders actual route hierarchies via memory history. Run `pnpm run ready` from `web/`: format/lint, TypeScript, tests and production build. At implementation verification the suite contained 13 passing tests (12 navigation + original counter), no errors and the pre-existing shadcn button fast-refresh warning.
+`feasibility.test.tsx` exercises an independent route tree, index/pathless/parameterized routes, direct child inference and conservative automatic destinations. `navigation.test.tsx` includes positive/negative compile-time checks and renders actual route hierarchies via memory history. Run `pnpm run ready` from `web/`: format/lint, TypeScript, tests and production build. At Phase 2 verification the suite contained 20 passing tests across four files, no errors and the pre-existing shadcn button fast-refresh warning.
 
-Browser checks passed against both the dev server and the production preview using Playwright 1.62.1 with an isolated Chromium 158.0.1 shell (system Chromium unavailable; no dependency added to the project). Reproduce via the dev server or production preview:
+Phase 1 browser checks passed against both the dev server and the production preview using Playwright 1.62.1 with an isolated Chromium 158.0.1 shell (system Chromium unavailable; no dependency added to the project). Reproduce via the dev server or production preview:
 
 - At `/stack/demo-02`, follow Back to the overview, then browser Back and Forward.
 - At `/tabs`, verify disabled Settings and omitted hidden/dynamic routes; select Activity, reload, resize 390×844 → 1280×800 and confirm selection and bottom-bar/sidebar placement.
-- At `/tabs-stack/accounts/demo-01`, switch Home then Accounts; verify the tab remains selected on deep entry and the subsequent switch resets to Accounts root.
+- At `/tabs-stack/accounts/demo-01`, switch Home then Accounts; verify the tab remains selected on deep entry and the subsequent switch resets to Accounts root (this example retains reset mode).
 - At `/stack-tabs/workspace/activity`, select Overview then open its sibling edit screen; verify the parent title and tab replacement.
-- At `/nested/app/accounts/demo-01/trades/trade-01`, inspect both mobile and desktop layouts; follow Account details then Edit account and browser Back.
+- At `/nested/app/accounts/demo-01/trades/trade-01?view=fills`, inspect both mobile and desktop layouts; follow Account details then Edit account and browser Back.
 - At `/headless`, verify redirect, pathless Reports activation, account href with params/search/hash, Control-click not intercepted, direct opening of the href in a separate page, and Enter activation. The serverless shell did not produce a modifier-click popup; the browser event and separate direct URL were verified instead.
 
-## Next phase (not implemented)
+## Phase 2 verification
 
-1. Remember the last **resolved location** for each direct tab branch, including params/search/hash, without retaining React screen instances. Define reset/restore and active reselection policy, invalid destination handling, and redirects.
-2. Evaluate independent tab/stack histories separately from browser history. Define stack identity, pop/reset versus ordinary Up links, unsaved-change blocking, and safe direct-entry behavior.
-3. Decide scroll/focus and component retention policy independently. Retaining React Activity alone cannot supply previous route match contexts.
-4. Add modal presentations, view transitions, and eventually interruptible Motion gestures only when their state and lifecycle contracts have tests.
+`tabLocationMemory.test.ts` exercises concrete location capture, independent branches, failed and pending matches, exact bad-location eviction, scope separation, path/search validation and all reselection policies using independent memory routers. The existing typed destination and screen-configuration contract tests remain in place.
+
+The following Phase 2 scenarios passed against both the development server and production preview in the same isolated Playwright/Chromium environment, with no page exceptions. The nested and headless examples provide reproducible interactive checks:
+
+- Enter Accounts and Strategies detail URLs, then switch between tabs; verify restoration of the account/trade parameters, URL search and hash. Exercise browser Back/Forward and resize between mobile and desktop without losing the selected location.
+- Reselect Accounts from a detail screen to navigate to root, then reselect after scrolling the fixture list and verify no extra history entry is added.
+- Follow the same-branch redirect and verify only its final location is restored. Leave the entire nested tab interface for its root-stack sibling, then return and verify router-session memory.
+- Follow the cross-branch redirect, unavailable destination, and interrupted slow-load fixtures; verify that unrelated unsuccessful destinations do not poison a previously remembered location.
+- In the unsaved-draft fixture, verify Stay cancels a tab switch and Leave permits it. Return to the draft URL and verify its checkbox state is not retained.
+- In the headless example, switch between the explicit parameterized Account and Reports destinations, change switching/reselection policies, use Enter and Control-click, copy/open the resolved href separately, and refresh to start a fresh memory session.
+
+## Next phases (not implemented)
+
+1. Evaluate independent tab/stack histories separately from browser history. Define stack identity, pop/reset versus ordinary Up links, unsaved-change blocking, and safe direct-entry behavior.
+2. Decide per-location scroll/focus and component retention policy independently. Retaining React Activity alone cannot supply previous route match contexts.
+3. Add modal presentations, view transitions, and eventually interruptible Motion gestures only when their state and lifecycle contracts have tests.
 
 Treat this experiment as an API candidate. Do not extract it to a standalone package or add compilation until real consumers justify it.

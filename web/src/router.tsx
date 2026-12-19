@@ -5,6 +5,7 @@ import {
   createRoute,
   createRouter,
   redirect,
+  notFound,
 } from "@tanstack/react-router";
 import { Activity, ChartNoAxesCombined, Layers, Settings, Wallet } from "lucide-react";
 
@@ -12,6 +13,7 @@ import { App } from "@/App";
 import { Counter } from "@/experiments/counter/Counter";
 import {
   DemoPage,
+  DraftAccount,
   HeadlessLayout,
   NavigationIndex,
   NavigationLab,
@@ -232,7 +234,9 @@ const nestedIndex = createRoute({
 const nestedApp = createRoute({
   getParentRoute: () => nestedRoute,
   path: "app",
-  component: () => <Tabs />,
+  component: () => (
+    <Tabs switchBehavior="restore" reselectBehavior="pop-to-root-or-scroll-to-top" />
+  ),
   staticData: { navigation: { stack: { headerShown: false } } },
 });
 const nestedAppIndex = createRoute({
@@ -273,6 +277,8 @@ const nestedAccountDetail = createRoute({
           className="nav-action"
           to="/experiments/navigation/nested/app/accounts/$accountId/trades/$tradeId"
           params={{ accountId, tradeId: "trade-01" }}
+          search={{ view: "fills" }}
+          hash="fills"
         >
           Trade details
         </Link>
@@ -293,14 +299,15 @@ const nestedAccountDetail = createRoute({
 const nestedTrade = createRoute({
   getParentRoute: () => nestedAccounts,
   path: "$accountId/trades/$tradeId",
+  validateSearch: (search: Record<string, unknown>): { view: "fills" | "orders" } => ({
+    view: search["view"] === "orders" ? "orders" : "fills",
+  }),
   staticData: { navigation: { title: "Trade details" } },
   component: function TradeDetail(): React.JSX.Element {
     const { accountId, tradeId } = nestedTrade.useParams();
+    const { view } = nestedTrade.useSearch();
     return (
-      <DemoPage
-        title={tradeId}
-        description={`Trade from ${accountId}. Back returns to the section overview, not a synthetic stack.`}
-      >
+      <DemoPage title={tradeId} description={`Trade from ${accountId}. Selected view: ${view}.`}>
         <Link
           className="nav-action"
           to="/experiments/navigation/nested/app/accounts/$accountId"
@@ -308,10 +315,84 @@ const nestedTrade = createRoute({
         >
           Account details
         </Link>
+        <Link
+          className="nav-action"
+          to="/experiments/navigation/nested/app/accounts/$accountId/trades/$tradeId"
+          params={{ accountId, tradeId }}
+          search={{ view: "orders" }}
+          hash="orders"
+        >
+          Orders
+        </Link>
+        <div id="fills">Trade fills</div>
+        <div id="orders">Trade orders</div>
       </DemoPage>
     );
   },
 });
+const nestedLegacy = createRoute({
+  getParentRoute: () => nestedAccounts,
+  path: "legacy",
+  beforeLoad: () => {
+    throw redirect({
+      to: "/experiments/navigation/nested/app/accounts/$accountId/trades/$tradeId",
+      params: { accountId: "demo-02", tradeId: "trade-01" },
+      search: { view: "orders" },
+      hash: "orders",
+      replace: true,
+    });
+  },
+});
+const nestedMoved = createRoute({
+  getParentRoute: () => nestedAccounts,
+  path: "moved",
+  beforeLoad: () => {
+    throw redirect({
+      to: "/experiments/navigation/nested/app/strategies/$strategyId",
+      params: { strategyId: "opening-range" },
+      replace: true,
+    });
+  },
+});
+const nestedUnavailable = createRoute({
+  getParentRoute: () => nestedAccounts,
+  path: "unavailable",
+  loader: () => {
+    throw notFound();
+  },
+  notFoundComponent: () => (
+    <DemoPage
+      title="Unavailable account"
+      description="A route that failed to load must not become the remembered location."
+    />
+  ),
+});
+const nestedSlow = createRoute({
+  getParentRoute: () => nestedAccounts,
+  path: "slow",
+  loader: async ({ abortController }) => {
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, 1200);
+      abortController.signal.addEventListener(
+        "abort",
+        () => {
+          clearTimeout(timer);
+          resolve();
+        },
+        { once: true },
+      );
+    });
+  },
+  component: () => (
+    <DemoPage title="Slow account" description="This local loader resolves after a delay." />
+  ),
+});
+const nestedDraft = createRoute({
+  getParentRoute: () => nestedAccounts,
+  path: "draft",
+  component: DraftAccount,
+});
+
 const nestedStrategies = createRoute({
   getParentRoute: () => nestedApp,
   path: "strategies",
@@ -333,7 +414,7 @@ const nestedStrategyDetail = createRoute({
     return (
       <DemoPage
         title={strategyId}
-        description="Switching tabs opens their root destinations in this phase."
+        description="Switch away and return to restore this strategy detail."
       />
     );
   },
@@ -422,7 +503,17 @@ const headlessAccount = createRoute({
     const { view } = headlessAccount.useSearch();
     return (
       <DemoPage title={accountId} description={`Validated view: ${view}`}>
+        <Link
+          className="nav-action"
+          to="/experiments/navigation/headless/$accountId"
+          params={{ accountId: "demo-02" }}
+          search={{ view: "summary" }}
+          hash="summary"
+        >
+          Open account 02
+        </Link>
         <div id="activity">Account activity</div>
+        <div id="summary">Account summary</div>
       </DemoPage>
     );
   },
@@ -449,7 +540,16 @@ export const router = createRouter({
         nestedIndex,
         nestedApp.addChildren([
           nestedAppIndex,
-          nestedAccounts.addChildren([nestedAccountsIndex, nestedAccountDetail, nestedTrade]),
+          nestedAccounts.addChildren([
+            nestedAccountsIndex,
+            nestedAccountDetail,
+            nestedTrade,
+            nestedLegacy,
+            nestedMoved,
+            nestedUnavailable,
+            nestedSlow,
+            nestedDraft,
+          ]),
           nestedStrategies.addChildren([nestedStrategiesIndex, nestedStrategyDetail]),
           nestedSettings,
         ]),
