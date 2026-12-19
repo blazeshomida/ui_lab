@@ -10,7 +10,10 @@ import { Tabs } from "./Tabs";
 import "./screens.css";
 
 const base = "/experiments/navigation/screens";
-const itemIds = Array.from({ length: 40 }, (_, index) => `item-${String(index + 1).padStart(2, "0")}`);
+const itemIds = Array.from(
+  { length: 40 },
+  (_, index) => `item-${String(index + 1).padStart(2, "0")}`,
+);
 
 /** Root stack: the tab interface and a full-screen composer are siblings. */
 export function ScreenShell() {

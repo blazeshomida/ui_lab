@@ -41,7 +41,9 @@ export function Screen({ className, children, ...props }: ComponentProps<"sectio
 }
 
 function ScreenHeader({ className, ...props }: ComponentProps<"header">) {
-  return <header {...props} className={className ? `screen-header ${className}` : "screen-header"} />;
+  return (
+    <header {...props} className={className ? `screen-header ${className}` : "screen-header"} />
+  );
 }
 
 /**
@@ -62,7 +64,9 @@ function ScreenContent({ className, ...props }: ComponentProps<"div">) {
 }
 
 function ScreenFooter({ className, ...props }: ComponentProps<"footer">) {
-  return <footer {...props} className={className ? `screen-footer ${className}` : "screen-footer"} />;
+  return (
+    <footer {...props} className={className ? `screen-footer ${className}` : "screen-footer"} />
+  );
 }
 
 Screen.Header = ScreenHeader;
