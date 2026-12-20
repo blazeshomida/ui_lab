@@ -102,7 +102,7 @@ function DisplayRow() {
           sideOffset={6}
           className="mobile-lab-menu-positioner"
         >
-          <Menu.Popup className="mobile-lab-menu">
+          <Menu.Popup className="mobile-lab-menu mobile-lab-floating">
             <Menu.RadioGroup
               value={appearance}
               onValueChange={(value) => {
