@@ -572,9 +572,9 @@ MORPH_SAMPLER = """(selector) => {
 
 
 def verify_morph(page: Page, trigger: Locator, selector: str, corner: str, source: Locator) -> None:
-    """A menu grows out of its source with the More menu's motion: its glass surface starts as
-    the source, pinches narrower, then springs past its open height and settles, anchored at
-    the source's corner, while the rows sharpen in order."""
+    """A menu grows out of its source's corner on the More menu's spring: its glass surface starts
+    as the source, grows outward in width and height past its open size, then settles, anchored
+    at the source's corner throughout, while the rows sharpen in order."""
     origin = source.bounding_box()
     assert origin
     page.evaluate(MORPH_SAMPLER, selector)
@@ -586,14 +586,12 @@ def verify_morph(page: Page, trigger: Locator, selector: str, corner: str, sourc
     first, last = frames[0], frames[-1]
     # The first frame is the source itself.
     assert abs(first["width"] - origin["width"]) <= 4 and abs(first["height"] - origin["height"]) <= 4, (first, origin)
-    # The pinch: early on the surface is narrower than the source, before it grows.
-    early = [f for f in frames if f["time"] < 260]
-    narrowest = min(early, key=lambda f: f["width"])
-    assert narrowest["width"] <= origin["width"] * 0.75, (narrowest, origin)
-    assert narrowest["height"] <= origin["height"] + 40, narrowest
-    # The spring: the height rises past its open size and settles back.
-    peak = max(f["height"] for f in frames)
-    assert peak > last["height"] + 2, (peak, last)
+    # No pinch: the surface never gets smaller than its source on the way out.
+    assert all(f["width"] >= origin["width"] - 2 and f["height"] >= origin["height"] - 2 for f in frames), frames
+    # The spring: width and height both pass their open size, then settle back.
+    peak_w = max(f["width"] for f in frames)
+    peak_h = max(f["height"] for f in frames)
+    assert peak_w > last["width"] + 2 and peak_h > last["height"] + 2, (peak_w, peak_h, last)
     # Anchored at the source's corner throughout.
     assert all(abs(f["right"] - (origin["x"] + origin["width"])) <= 2 for f in frames), frames
     edge = "bottom" if corner == "bottom-end" else "top"
