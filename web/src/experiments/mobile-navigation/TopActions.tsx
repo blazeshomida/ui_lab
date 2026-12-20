@@ -1,9 +1,11 @@
 import type { DestinationId } from "./destinations";
 import type { LucideIcon } from "lucide-react";
+import type { RefObject } from "react";
 
 import { Menu } from "@base-ui/react/menu";
 import { Toolbar } from "@base-ui/react/toolbar";
 import { Ellipsis, ListFilter, SlidersHorizontal } from "lucide-react";
+import { useRef, useState } from "react";
 
 import { usePortalContainer } from "./experiment-context";
 
@@ -42,11 +44,19 @@ const pageActions: Partial<Record<DestinationId, readonly TopAction[]>> = {
   teams: [{ label: "More actions", icon: Ellipsis, items: ["Invite people", "Team settings"] }],
 };
 
-function TopActionMenu({ action }: { action: TopAction }) {
+interface TopActionMenuProps {
+  action: TopAction;
+  /** The capsule: the menu grows out of the whole group, as More grows out of the bar. */
+  group: RefObject<HTMLDivElement | null>;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+function TopActionMenu({ action, group, open, onOpenChange }: TopActionMenuProps) {
   const container = usePortalContainer();
   const Icon = action.icon;
   return (
-    <Menu.Root>
+    <Menu.Root open={open} onOpenChange={(next) => onOpenChange(next)}>
       <Toolbar.Button
         render={<Menu.Trigger />}
         className="mobile-lab-top-action"
@@ -56,10 +66,11 @@ function TopActionMenu({ action }: { action: TopAction }) {
       </Toolbar.Button>
       <Menu.Portal container={container}>
         <Menu.Positioner
+          anchor={group}
           side="bottom"
           align="end"
-          // A negative offset lays the menu over its button, anchored at the top-right corner.
-          sideOffset={-40}
+          // A negative offset lays the menu over the capsule, anchored at its top-right corner.
+          sideOffset={({ anchor }) => -anchor.height}
           className="mobile-lab-menu-positioner mobile-lab-morph-positioner"
         >
           <Menu.Popup
@@ -81,15 +92,32 @@ function TopActionMenu({ action }: { action: TopAction }) {
 /** A page's top actions share one glass capsule, smaller than the bottom bar, like iOS toolbars. */
 export function TopActions({ id, label }: { id: DestinationId; label: string }) {
   const actions = pageActions[id];
+  const groupRef = useRef<HTMLDivElement>(null);
+  const [openAction, setOpenAction] = useState<string | null>(null);
   if (!actions) return null;
   return (
-    <Toolbar.Root
-      className="mobile-lab-top-actions mobile-lab-glass"
-      aria-label={`${label} actions`}
-    >
-      {actions.map((action) => (
-        <TopActionMenu key={action.label} action={action} />
-      ))}
-    </Toolbar.Root>
+    // The wrapper is the menu's anchor: it keeps the capsule's resting size and
+    // place while the capsule itself pinches, blurs and fades into the menu.
+    <div ref={groupRef} className="mobile-lab-top-actions-anchor">
+      <Toolbar.Root
+        className="mobile-lab-top-actions mobile-lab-glass"
+        data-menu-open={openAction !== null}
+        aria-label={`${label} actions`}
+      >
+        {actions.map((action) => (
+          <TopActionMenu
+            key={action.label}
+            action={action}
+            group={groupRef}
+            open={openAction === action.label}
+            onOpenChange={(open) =>
+              setOpenAction((current) =>
+                open ? action.label : current === action.label ? null : current,
+              )
+            }
+          />
+        ))}
+      </Toolbar.Root>
+    </div>
   );
 }
