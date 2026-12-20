@@ -51,13 +51,27 @@ export const surfaceFold: Transition = { duration: 0.2, ease: [0.4, 0, 0.2, 1] }
 export const sourceOut = { duration: 0.18, ease: [0.4, 0, 1, 1] } as const;
 export const sourceIn = { duration: 0.24, delay: 0.12, ease: [0, 0, 0.2, 1] } as const;
 export const sourceHidden = { opacity: 0, scale: 0.7, filter: "blur(6px)" } as const;
-export const sourceShown = { opacity: 1, scale: 1, filter: "blur(0px)" } as const;
+/**
+ * At rest the filter is cleared to none, not left at blur(0px): any filter on
+ * the bar's frame (or the capsule) makes it a backdrop root, and the glass
+ * inside then frosts an empty layer instead of the page behind it.
+ */
+export const sourceShown = {
+  opacity: 1,
+  scale: 1,
+  filter: "blur(0px)",
+  transitionEnd: { filter: "none" },
+} as const;
 
 /** The menu's contents clear from a blur; rows then stagger in by CSS (see .mobile-lab-stagger). */
 export const contentIn = { duration: 0.24, delay: 0.1, ease: [0, 0, 0.2, 1] } as const;
 export const contentOut = { duration: 0.12, ease: [0.4, 0, 1, 1] } as const;
 export const contentHidden = { opacity: 0, filter: "blur(8px)" } as const;
-export const contentShown = { opacity: 1, filter: "blur(0px)" } as const;
+export const contentShown = {
+  opacity: 1,
+  filter: "blur(0px)",
+  transitionEnd: { filter: "none" },
+} as const;
 
 export const reducedFade = { duration: 0.15 } as const;
 export const instant = { duration: 0 } as const;
