@@ -224,11 +224,15 @@ def verify_settings(page: Page) -> None:
     heading(page, "Notifications")
     page.go_back()
     heading(page, "Settings")
-    page.get_by_role("button", name="Display: Light").click()
+    # System is the default and follows the browser, which is light here.
+    page.get_by_role("button", name="Display: System").click()
+    expect(page.get_by_role("menuitemradio", name="System")).to_be_visible()
+    labels = page.get_by_role("menuitemradio").all_inner_texts()
+    assert [label.strip() for label in labels] == ["System", "Light", "Dark"], labels
     page.get_by_role("menuitemradio", name="Dark").click()
     expect(theme).to_have_class("mobile-lab-theme dark")
     page.get_by_role("button", name="Display: Dark").click()
-    page.get_by_role("menuitemradio", name="Light").click()
+    page.get_by_role("menuitemradio", name="System").click()
     expect(theme).to_have_class("mobile-lab-theme")
 
 
@@ -847,6 +851,31 @@ def verify_safe_area(page: Page) -> None:
             assert grab and abs(grab["y"] - 13) <= 1, grab
         page.keyboard.press("Escape")
         expect(sheet).to_have_count(0)
+    # A tap on a section's info button inside the Customize sheet opens its hint above the sheet.
+    more.click()
+    page.get_by_role("button", name="Customize tabs").click()
+    expect(page.locator(SHEET)).to_be_visible()
+    page.wait_for_timeout(450)
+    info = page.locator(SHEET).get_by_role("button", name="About More")
+    box = info.bounding_box()
+    assert box
+    page.touchscreen.tap(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    hint = page.locator(".mobile-lab-hint-popup")
+    expect(hint).to_be_visible()
+    page.wait_for_timeout(250)
+    hint_box = hint.bounding_box()
+    assert hint_box
+    on_top = page.evaluate(
+        "([x, y]) => !!document.elementFromPoint(x, y)?.closest('.mobile-lab-hint-popup')",
+        [hint_box["x"] + hint_box["width"] / 2, hint_box["y"] + hint_box["height"] / 2],
+    )
+    assert on_top, hint_box
+    evidence(page, "390x844-sheet-info-tap")
+    page.keyboard.press("Escape")
+    expect(hint).to_have_count(0)
+    expect(page.locator(SHEET)).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator(SHEET)).to_have_count(0)
     create = page.get_by_role("button", name="Create")
     resting = create.bounding_box()
     create.click()
@@ -860,7 +889,7 @@ def verify_safe_area(page: Page) -> None:
     page.keyboard.press("Escape")
     expect(menu).to_have_count(0)
     no_overflow(page)
-    print("Emulated asymmetric safe-area insets passed for chrome, sheets, grabber and the Create menu", flush=True)
+    print("Emulated asymmetric safe-area insets passed for chrome, sheets, grabber and the Create menu; a tap opens a section hint above the Customize sheet", flush=True)
 
 
 def verify_reduced(page: Page) -> None:
@@ -935,11 +964,22 @@ def verify_appearance(page: Page) -> None:
     page.goto(BASE + ROUTE)
     heading(page, "Inbox")
     assert "dark" not in (theme.get_attribute("class") or "")
+    # Every light tab icon uses the primary text colour; only the indicator marks the selection.
+    colors = page.evaluate("""() => ({
+        text: getComputedStyle(document.querySelector('.mobile-lab-theme')).color,
+        slots: [...document.querySelectorAll('.mobile-lab-bar .mobile-lab-slot')].map((el) => getComputedStyle(el).color),
+    })""")
+    assert all(color == colors["text"] for color in colors["slots"]), colors
+    # System follows the device: a dark preference turns the experiment dark without a choice.
+    page.emulate_media(color_scheme="dark")
+    expect(theme).to_have_class("mobile-lab-theme dark")
+    page.emulate_media(color_scheme="light")
+    expect(theme).to_have_class("mobile-lab-theme")
     surfaces = {}
     for mode in ["light", "dark"]:
         if mode == "dark":
             # Client-side navigation keeps the session-only appearance.
-            set_appearance(page, "Light", "Dark")
+            set_appearance(page, "System", "Dark")
             expect(theme).to_have_class("mobile-lab-theme dark")
         else:
             page.goto(BASE + ROUTE + "/settings")
@@ -1013,7 +1053,7 @@ def verify_appearance(page: Page) -> None:
         evidence(page, f"390x844-{mode}-top-actions")
         page.keyboard.press("Escape")
     assert surfaces["light"] != surfaces["dark"], surfaces
-    print("Appearance: light default, Display menu dark reaches overflow and sheets", flush=True)
+    print("Appearance: System by default and follows the device, light tab icons in the primary text colour, Display menu dark reaches overflow and sheets", flush=True)
 
 
 
