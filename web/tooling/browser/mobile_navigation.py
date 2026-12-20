@@ -628,6 +628,24 @@ def verify_bar_fit(page: Page, slots: int) -> None:
     assert max(geometry["widths"]) - min(geometry["widths"]) <= 1 and min(geometry["widths"]) >= 44, geometry
 
 
+def drag_grip(page: Page, row: str, target: str, offset: float) -> None:
+    """Drag a Customize row by its grip to `offset` px from the centre of the `target` element."""
+    page.locator(target).evaluate("(el) => el.scrollIntoView({ block: 'center' })")
+    grip = page.locator(f'[data-customize-row="{row}"] .mobile-lab-grip')
+    source, goal = grip.bounding_box(), page.locator(target).bounding_box()
+    assert source and goal
+    x, y = source["x"] + source["width"] / 2, source["y"] + source["height"] / 2
+    target_y = goal["y"] + goal["height"] / 2 + offset
+    page.mouse.move(x, y)
+    page.mouse.down()
+    steps = 30
+    for step in range(1, steps + 1):
+        page.mouse.move(x, y + (target_y - y) * step / steps)
+        page.wait_for_timeout(16)
+    page.mouse.up()
+    page.wait_for_timeout(450)
+
+
 def visible_order(page: Page) -> list[str]:
     return page.locator('[data-section="visible"]').evaluate_all("(els) => els.map((el) => el.dataset.customizeRow)")
 
@@ -746,7 +764,37 @@ def verify_customization(page: Page) -> None:
     expect(page.get_by_text("No hidden items")).to_be_visible()
     assert bar_ids(page) == ["inbox", "reviews", "my-issues", "more"], bar_ids(page)
     verify_bar_fit(page, 4)
-    print("Customization: always three bar tabs from one ordered list (Pinned is the top three), keyboard and pointer moves across Other, hidden section with a three-visible floor, shared sheet and page state, reset passed", flush=True)
+
+    # Dragging a row past the Hidden label hides it, and dragging it back shows it.
+    drag_grip(page, "drafts", '[data-list-break="hidden"]', 40)
+    expect(page.locator('[data-customize-row="drafts"][data-section="hidden"]')).to_have_count(1)
+    expect(page.get_by_text("Drafts hidden", exact=True)).to_be_attached()
+    expect(page.get_by_role("button", name="Show Drafts")).to_be_visible()
+    evidence(page, "390x844-customize-dragged-hidden")
+    drag_grip(page, "drafts", '[data-list-break="hidden"]', -40)
+    expect(page.locator('[data-customize-row="drafts"][data-section="visible"]')).to_have_count(1)
+    expect(page.get_by_text("No hidden items")).to_be_visible()
+    # Arrow keys cross the Hidden label too.
+    last = visible_order(page)[-1]
+    page.locator(f'[data-customize-row="{last}"] .mobile-lab-grip').focus()
+    page.keyboard.press("ArrowDown")
+    expect(page.locator(f'[data-customize-row="{last}"][data-section="hidden"]')).to_have_count(1)
+    expect(page.locator(f'[data-customize-row="{last}"] .mobile-lab-grip')).to_be_focused()
+    page.keyboard.press("ArrowUp")
+    expect(page.locator(f'[data-customize-row="{last}"][data-section="visible"]')).to_have_count(1)
+    # At three visible, a drag into Hidden springs back and the hint explains why.
+    page.get_by_role("button", name="Reset tabs").click()
+    for label in ["Favorites", "Drafts", "Workspace", "Teams", "Settings", "Search"]:
+        page.get_by_role("button", name=f"Hide {label}").click()
+    assert visible_order(page) == ["inbox", "reviews", "my-issues"], visible_order(page)
+    drag_grip(page, "reviews", '[data-customize-row="favorites"]', 0)
+    page.wait_for_timeout(400)
+    assert visible_order(page) == ["inbox", "reviews", "my-issues"], visible_order(page)
+    expect(page.locator('[data-floor-blocked="true"]')).to_have_text("The tab bar always shows 3, so keep at least 3 visible.")
+    assert bar_ids(page) == ["inbox", "reviews", "my-issues", "more"], bar_ids(page)
+    page.get_by_role("button", name="Reset tabs").click()
+    expect(page.get_by_text("No hidden items")).to_be_visible()
+    print("Customization: always three bar tabs from one ordered list (Pinned is the top three), keyboard and pointer moves across Other, hidden section with a three-visible floor, drag and arrow keys in and out of Hidden, shared sheet and page state, reset passed", flush=True)
 
 
 def main() -> None:

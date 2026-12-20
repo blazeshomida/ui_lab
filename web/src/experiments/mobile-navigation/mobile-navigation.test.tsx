@@ -1,3 +1,5 @@
+import type { ListEntry } from "./navigation-preferences";
+
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
@@ -10,8 +12,9 @@ import {
   canHide,
   defaultPreferences,
   menuDestinations,
-  moveVisible,
-  reorderVisible,
+  fromList,
+  hiddenMarker,
+  moveInList,
   slotFor,
   toggleHidden,
 } from "./navigation-preferences";
@@ -85,11 +88,11 @@ describe("mobile navigation contracts", () => {
   });
 
   it("fills the bar with the top three visible destinations", () => {
-    let preferences = moveVisible(defaultPreferences, "my-issues", -1);
+    let preferences = moveInList(defaultPreferences, "my-issues", -1);
     expect(ids(barDestinations(preferences))).toEqual(["inbox", "my-issues", "reviews"]);
     expect(ids(menuDestinations(preferences))).toHaveLength(9);
     // Moving a fourth destination up pushes the third out of the bar into More.
-    preferences = moveVisible(preferences, "favorites", -1);
+    preferences = moveInList(preferences, "favorites", -1);
     expect(ids(barDestinations(preferences))).toEqual(["inbox", "my-issues", "favorites"]);
     const reviews = destinations.find(({ id }) => id === "reviews");
     expect(slotFor(reviews, preferences)).toBe("more");
@@ -135,8 +138,24 @@ describe("mobile navigation contracts", () => {
     expect(toggleHidden(preferences, "search")).toBe(preferences);
     expect(ids(barDestinations(preferences))).toHaveLength(3);
     const reversed = preferences.visible.toReversed();
-    expect(reorderVisible(preferences, reversed).visible).toEqual(reversed);
-    expect(reorderVisible(preferences, reversed.slice(1))).toBe(preferences);
+    const list: ListEntry[] = [...reversed, hiddenMarker, ...preferences.hidden];
+    expect(fromList(preferences, list).visible).toEqual(reversed);
+    expect(fromList(preferences, list.slice(1))).toBe(preferences);
+  });
+
+  it("hides and shows across the Hidden marker in one list", () => {
+    const [last] = defaultPreferences.visible.slice(-1);
+    if (!last) throw new Error("expected destinations");
+    // Moving the last visible row down crosses the marker into Hidden.
+    let preferences = moveInList(defaultPreferences, last, 1);
+    expect(preferences.hidden).toEqual([last]);
+    // Moving it back up shows it again at the end of the visible list.
+    preferences = moveInList(preferences, last, -1);
+    expect(preferences).toEqual(defaultPreferences);
+    // A dragged list that leaves fewer than three visible changes nothing.
+    const [a, b, ...rest] = defaultPreferences.visible;
+    if (!a || !b) throw new Error("expected destinations");
+    expect(fromList(defaultPreferences, [a, b, hiddenMarker, ...rest])).toBe(defaultPreferences);
   });
 
   it("keeps Inbox exact and does not infer a selection for an unrelated route", () => {
