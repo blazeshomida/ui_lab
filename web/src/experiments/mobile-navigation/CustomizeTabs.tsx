@@ -121,7 +121,7 @@ function CustomizeRow({
  * The label between the pinned rows and the rest of the same list. It is not
  * a reorder item, so it stays after the third row while rows move past it.
  */
-/** Copy shared by the visible description and each section's info hint. */
+/** The sheet's accessible description; sighted users get each section's info hint instead. */
 export const customizeDescription = `The top ${barSize} destinations are pinned to the tab bar and the rest are in More. Drag a row to reorder it, or into Hidden to hide it.`;
 
 const sectionHints = {
@@ -291,7 +291,6 @@ export function DestinationOrderList() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <p className="mobile-lab-list-description">{customizeDescription}</p>
       {floorBlocked || !hideAllowed ? (
         <p className="mobile-lab-list-note" data-floor-blocked={floorBlocked}>
           The tab bar always shows {barSize}, so keep at least {barSize} visible.

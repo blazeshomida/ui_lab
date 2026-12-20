@@ -512,14 +512,6 @@ button.mobile-lab-row:disabled {
   outline: none;
 }
 
-/* The description that used to sit under the list now leads it. */
-.mobile-lab-list-description {
-  margin: 4px 12px 0;
-  color: var(--muted-foreground);
-  font-size: 14px;
-  line-height: 1.4;
-}
-
 .mobile-lab-list-note {
   margin: 8px 12px 0;
   color: var(--foreground);
