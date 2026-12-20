@@ -2,98 +2,93 @@ import type { DestinationId, MobileDestination } from "./destinations";
 
 import { destinations } from "./destinations";
 
-/** Session-only tab preferences: one order and a hidden set, shared by every presentation. */
+/**
+ * Session-only tab preferences shared by every presentation. Pinned
+ * destinations fill the bar in order; the others follow them in More.
+ */
 export interface NavigationPreferences {
-  order: readonly DestinationId[];
-  hidden: ReadonlySet<DestinationId>;
+  pinned: readonly DestinationId[];
+  others: readonly DestinationId[];
 }
 
+export type PreferenceSection = keyof NavigationPreferences;
+
+export const maxPinned = 3;
+
 export const defaultPreferences: NavigationPreferences = {
-  order: destinations.map(({ id }) => id),
-  hidden: new Set(),
+  pinned: destinations.slice(0, maxPinned).map(({ id }) => id),
+  others: destinations.slice(maxPinned).map(({ id }) => id),
 };
 
-const barSize = 3;
-const alwaysReachable: DestinationId = "settings";
-
-function lookup(id: DestinationId): MobileDestination {
+export function destinationById(id: DestinationId): MobileDestination {
   const destination = destinations.find((item) => item.id === id);
   if (!destination) throw new Error(`Unknown destination: ${id}`);
   return destination;
 }
 
-export function visibleIds({ order, hidden }: NavigationPreferences) {
-  return order.filter((id) => !hidden.has(id));
+export function barDestinations({ pinned }: NavigationPreferences) {
+  return pinned.map(destinationById);
 }
 
-export function hiddenIds({ order, hidden }: NavigationPreferences) {
-  return order.filter((id) => hidden.has(id));
+/** More lists every destination: pinned first, then the others. */
+export function menuDestinations({ pinned, others }: NavigationPreferences) {
+  return [...pinned, ...others].map(destinationById);
 }
 
-/** The first three visible destinations sit in the bar. */
-export function barDestinations(preferences: NavigationPreferences) {
-  return visibleIds(preferences).slice(0, barSize).map(lookup);
-}
-
-/** More lists every visible destination, and Settings even when hidden. */
-export function menuDestinations(preferences: NavigationPreferences) {
-  const ids = visibleIds(preferences);
-  return (ids.includes(alwaysReachable) ? ids : [...ids, alwaysReachable]).map(lookup);
-}
-
-/**
- * A destination outside the bar, including a hidden one reached by link or
- * history, selects the More slot until the person goes elsewhere.
- */
+/** An unpinned destination selects the More slot. */
 export function slotFor(
   destination: MobileDestination | undefined,
-  preferences: NavigationPreferences,
+  { pinned }: NavigationPreferences,
 ) {
   if (!destination) return undefined;
-  return barDestinations(preferences).some(({ id }) => id === destination.id)
-    ? destination.id
-    : "more";
+  return pinned.includes(destination.id) ? destination.id : "more";
 }
 
-/** Apply a new order of the visible destinations; hidden ones keep their places. */
-export function reorderVisible(
+export function canPin({ pinned }: NavigationPreferences) {
+  return pinned.length < maxPinned;
+}
+
+/** The bar keeps at least one tab beside More. */
+export function canUnpin({ pinned }: NavigationPreferences) {
+  return pinned.length > 1;
+}
+
+/** Pinning appends to the bar; unpinning returns the destination to the top of Other. */
+export function togglePinned(
   preferences: NavigationPreferences,
-  nextVisible: readonly DestinationId[],
+  id: DestinationId,
 ): NavigationPreferences {
-  let index = 0;
-  const order = preferences.order.map((id) =>
-    preferences.hidden.has(id) ? id : (nextVisible[index++] ?? id),
-  );
-  return { ...preferences, order };
+  const { pinned, others } = preferences;
+  if (pinned.includes(id)) {
+    if (!canUnpin(preferences)) return preferences;
+    return { pinned: pinned.filter((item) => item !== id), others: [id, ...others] };
+  }
+  if (!canPin(preferences)) return preferences;
+  return { pinned: [...pinned, id], others: others.filter((item) => item !== id) };
 }
 
-export function moveVisible(
+/** Replace one section's order with a permutation of the same destinations. */
+export function reorderSection(
   preferences: NavigationPreferences,
+  section: PreferenceSection,
+  next: readonly DestinationId[],
+): NavigationPreferences {
+  const current = preferences[section];
+  const sameItems = next.length === current.length && current.every((id) => next.includes(id));
+  return sameItems ? { ...preferences, [section]: [...next] } : preferences;
+}
+
+export function moveWithinSection(
+  preferences: NavigationPreferences,
+  section: PreferenceSection,
   id: DestinationId,
   offset: -1 | 1,
 ): NavigationPreferences {
-  const ids = visibleIds(preferences);
+  const ids = [...preferences[section]];
   const from = ids.indexOf(id);
   const to = Math.min(ids.length - 1, Math.max(0, from + offset));
   if (from < 0 || from === to) return preferences;
   ids.splice(from, 1);
   ids.splice(to, 0, id);
-  return reorderVisible(preferences, ids);
+  return { ...preferences, [section]: ids };
 }
-
-export function canHide(preferences: NavigationPreferences) {
-  return visibleIds(preferences).length > 1;
-}
-
-export function toggleHidden(
-  preferences: NavigationPreferences,
-  id: DestinationId,
-): NavigationPreferences {
-  const hidden = new Set(preferences.hidden);
-  if (hidden.has(id)) hidden.delete(id);
-  else if (canHide(preferences)) hidden.add(id);
-  else return preferences;
-  return { ...preferences, hidden };
-}
-
-export { lookup as destinationById };

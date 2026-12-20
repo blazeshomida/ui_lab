@@ -526,7 +526,7 @@ def bar_ids(page: Page) -> list[str]:
 
 
 def verify_customization(page: Page) -> None:
-    """One session-only order drives the bar, More and both Customize presentations."""
+    """Up to three pinned tabs drive the bar; both Customize presentations share state."""
     more = page.locator('[data-mobile-slot="more"]')
     menu = page.get_by_label("All destinations")
     sheet = page.locator(SHEET)
@@ -540,34 +540,42 @@ def verify_customization(page: Page) -> None:
     page.get_by_role("link", name="Customize tabs").click()
     heading(page, "Customize tabs")
     assert bar_ids(page) == ["inbox", "reviews", "my-issues", "more"], bar_ids(page)
+    expect(page.locator("[data-pinned-count]")).to_have_text("3 of 3")
 
-    # Keyboard reorder on the grip; focus stays on the moved row's grip.
-    grip = page.locator('[data-customize-row="favorites"] .mobile-lab-grip')
+    # Keyboard reorder on a pinned grip; focus stays on the moved row's grip.
+    grip = page.locator('[data-customize-row="my-issues"] .mobile-lab-grip')
     grip.focus()
     page.keyboard.press("ArrowUp")
-    expect(page.locator('[data-customize-row="favorites"] .mobile-lab-grip')).to_be_focused()
-    expect(page.get_by_text("Favorites moved to position 3")).to_be_attached()
-    page.wait_for_function("() => document.querySelectorAll('.mobile-lab-bar [data-mobile-slot]')[2]?.dataset.mobileSlot === 'favorites'")
+    expect(page.locator('[data-customize-row="my-issues"] .mobile-lab-grip')).to_be_focused()
+    expect(page.get_by_text("My Issues moved to position 2")).to_be_attached()
+    page.wait_for_function("() => document.querySelectorAll('.mobile-lab-bar [data-mobile-slot]')[1]?.dataset.mobileSlot === 'my-issues'")
 
-    # Hide and show; the bar and More update at once, and the toggle keeps focus.
-    page.get_by_role("button", name="Hide Reviews").click()
-    expect(page.get_by_role("button", name="Show Reviews")).to_be_focused()
-    expect(page.locator('[data-hidden-row="reviews"]')).to_have_count(1)
-    assert bar_ids(page) == ["inbox", "favorites", "my-issues", "more"], bar_ids(page)
+    # With three pins, pinning another is refused until one is removed.
+    expect(page.get_by_role("button", name="Pin Favorites")).to_be_disabled()
+    expect(page.get_by_text("Unpin one to pin another.")).to_be_visible()
+    page.get_by_role("button", name="Unpin Reviews").click()
+    expect(page.get_by_role("button", name="Pin Reviews")).to_be_focused()
+    assert bar_ids(page) == ["inbox", "my-issues", "more"], bar_ids(page)
+    page.get_by_role("button", name="Pin Favorites").click()
+    expect(page.get_by_role("button", name="Unpin Favorites")).to_be_focused()
+    assert bar_ids(page) == ["inbox", "my-issues", "favorites", "more"], bar_ids(page)
+
+    # More lists every destination, pinned first; the sheet shows the same state.
     more.click()
-    expect(menu.get_by_role("link", name="Reviews", exact=True)).to_have_count(0)
-    # The More sheet shows the same state as the Settings page.
+    expect(menu.get_by_role("link")).to_have_count(9)
+    order = menu.get_by_role("link").evaluate_all("(els) => els.map((el) => el.dataset.menuDestination)")
+    assert order[:4] == ["inbox", "my-issues", "favorites", "reviews"], order
     page.get_by_role("button", name="Customize tabs").click()
     expect(sheet).to_be_visible()
-    expect(sheet.locator('[data-hidden-row="reviews"]')).to_have_count(1)
+    expect(sheet.locator('[data-customize-row="favorites"][data-section="pinned"]')).to_have_count(1)
     page.wait_for_timeout(450)
     evidence(page, "390x844-customize-sheet-edited")
     page.keyboard.press("Escape")
     expect(sheet).to_have_count(0)
 
-    # Pointer drag by the grip: move Search to the top.
+    # Pointer drag by the grip within Other: move Search to the top of Other.
     source = page.locator('[data-customize-row="search"] .mobile-lab-grip').bounding_box()
-    target = page.locator('[data-customize-row="inbox"]').bounding_box()
+    target = page.locator('[data-section="others"]').first.bounding_box()
     assert source and target
     page.mouse.move(source["x"] + source["width"] / 2, source["y"] + source["height"] / 2)
     page.mouse.down()
@@ -577,12 +585,12 @@ def verify_customization(page: Page) -> None:
         page.mouse.move(source["x"] + source["width"] / 2, y)
         page.wait_for_timeout(16)
     page.mouse.up()
-    page.wait_for_function("() => document.querySelector('[data-customize-row]')?.dataset.customizeRow === 'search'")
-    page.wait_for_function("() => document.querySelector('.mobile-lab-bar [data-mobile-slot]')?.dataset.mobileSlot === 'search'")
+    page.wait_for_function("() => document.querySelector('[data-section=\"others\"]')?.dataset.customizeRow === 'search'")
     page.wait_for_timeout(500)
     evidence(page, "390x844-customize-page-edited")
+    assert bar_ids(page) == ["inbox", "my-issues", "favorites", "more"], bar_ids(page)
 
-    # A hidden destination reached through history keeps More selected.
+    # An unpinned destination reached through history keeps More selected.
     page.go_back()
     heading(page, "Settings")
     page.go_back()
@@ -593,10 +601,11 @@ def verify_customization(page: Page) -> None:
     more.click()
     page.get_by_role("link", name="Settings", exact=True).click()
     page.get_by_role("link", name="Customize tabs").click()
-    page.get_by_role("button", name="Reset navigation").click()
-    expect(page.get_by_text("No hidden items")).to_be_visible()
+    page.get_by_role("button", name="Reset tabs").click()
+    expect(page.locator("[data-pinned-count]")).to_have_text("3 of 3")
     assert bar_ids(page) == ["inbox", "reviews", "my-issues", "more"], bar_ids(page)
-    print("Customization: keyboard and pointer reorder, hide/show, shared sheet and page state, reset passed", flush=True)
+    print("Customization: pinned tabs (max three), keyboard and pointer reorder, shared sheet and page state, reset passed", flush=True)
+
 
 
 def main() -> None:
