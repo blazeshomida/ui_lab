@@ -43,6 +43,50 @@
     0.999,
     1
   );
+  /* The action menus' spring (stiffness 340, damping 20, cornerSpring in menu-motion.ts): about 13% past its target, settled in 750ms. */
+  --mobile-corner-spring: linear(
+    0,
+    0.053,
+    0.185,
+    0.353,
+    0.531,
+    0.704,
+    0.848,
+    0.965,
+    1.047,
+    1.098,
+    1.125,
+    1.13,
+    1.122,
+    1.103,
+    1.081,
+    1.057,
+    1.035,
+    1.017,
+    1.003,
+    0.993,
+    0.986,
+    0.983,
+    0.983,
+    0.984,
+    0.987,
+    0.99,
+    0.993,
+    0.996,
+    0.998,
+    1,
+    1.001,
+    1.002,
+    1.002,
+    1.002,
+    1.002,
+    1.002,
+    1.001,
+    1.001,
+    1,
+    1,
+    1
+  );
   /* Row stagger shared by every menu that grows out of the chrome (see menu-motion.ts). */
   --menu-row-delay: 120ms;
   --menu-row-step: 28ms;
@@ -640,6 +684,32 @@ li[data-customize-row] {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   transform-origin: 50% 100%;
+  /* The scrub indicator sits behind the icons, inside the track. */
+  isolation: isolate;
+  /* Vertical swipes still scroll the page; sideways ones scrub across the tabs (bar-scrub.ts). */
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Press-and-slide: the indicator leaves its slot and follows the finger. */
+.mobile-lab-scrub-indicator {
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+}
+
+.mobile-lab-slot svg,
+.mobile-lab-slot-current {
+  transition: scale 260ms var(--mobile-corner-spring);
+}
+
+.mobile-lab-track[data-scrubbing="true"] [data-scrub-over="true"] svg,
+.mobile-lab-track[data-scrubbing="true"] [data-scrub-over="true"] .mobile-lab-slot-current {
+  scale: 1.12;
+}
+
+.mobile-lab-track[data-scrubbing="true"] [data-scrub-over="true"] .mobile-lab-slot-current svg {
+  scale: 1;
 }
 
 .mobile-lab-expanded {

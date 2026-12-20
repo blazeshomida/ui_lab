@@ -6,6 +6,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
+import { useBarScrub } from "./bar-scrub";
 import { CreateMenu } from "./CreateMenu";
 import { useNavigationPreferences } from "./experiment-context";
 import {
@@ -55,6 +56,7 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
   const menuId = useId();
   const moreRef = useRef<HTMLButtonElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -77,6 +79,23 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
       transition={{ layout: { duration: reduceMotion ? 0 : 0.24, ease: [0.2, 0.8, 0.2, 1] } }}
     />
   );
+
+  // Press and slide across the bar to pick a tab; releasing on More opens the menu.
+  const scrub = useBarScrub({
+    track: trackRef,
+    enabled: !menuOpen && !createOpen,
+    activeSlot,
+    onSelect(slot) {
+      if (slot === "more") {
+        setMenuOpen(true);
+        return;
+      }
+      const tab = tabs.find(({ id }) => id === slot);
+      if (tab && slot !== activeSlot) void router.navigate({ to: tab.to });
+    },
+  });
+  // While scrubbing, the indicator follows the finger instead of sitting in its slot.
+  const slotIndicator = scrub.active ? null : indicator;
 
   // History traversal can change destinations without pressing a menu link.
   useEffect(() => router.subscribe("onResolved", () => setMenuOpen(false)), [router]);
@@ -189,8 +208,11 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
         >
           <LayoutGroup id={layoutGroupId}>
             <motion.nav
+              ref={trackRef}
               aria-label="Mobile destinations"
               className="mobile-lab-track"
+              data-scrubbing={scrub.active}
+              {...scrub.handlers}
               inert={menuOpen}
               aria-hidden={menuOpen}
               initial={false}
@@ -207,8 +229,9 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
                   className="mobile-lab-slot"
                   data-mobile-slot={id}
                   data-selected={activeSlot === id}
+                  data-scrub-over={scrub.over === id}
                 >
-                  {activeSlot === id && indicator}
+                  {activeSlot === id && slotIndicator}
                   <Icon aria-hidden="true" size={22} strokeWidth={1.8} />
                   <span className="sr-only">{label}</span>
                 </Link>
@@ -218,11 +241,20 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
                 current={activeSlot === "more" ? destination : undefined}
                 // The bar morphs into the menu, so the indicator stays on the route's slot
                 // until a new destination is chosen.
-                indicator={activeSlot === "more" ? indicator : null}
+                indicator={activeSlot === "more" ? slotIndicator : null}
+                scrubOver={scrub.over === "more"}
                 open={menuOpen}
                 menuId={menuId}
                 onToggle={() => setMenuOpen((open) => !open)}
               />
+              {scrub.active ? (
+                <motion.span
+                  aria-hidden="true"
+                  className="mobile-lab-indicator mobile-lab-scrub-indicator"
+                  data-mobile-scrub-indicator=""
+                  style={{ x: scrub.x, scaleX: scrub.scaleX, width: scrub.width }}
+                />
+              ) : null}
             </motion.nav>
           </LayoutGroup>
           <motion.div
