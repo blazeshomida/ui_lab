@@ -972,8 +972,22 @@ def verify_floating(page: Page) -> None:
         assert_glass(page, ".mobile-lab-hint-popup.mobile-lab-floating", f"{mode} section hint")
         evidence(page, f"390x844-{mode}-section-hint")
         page.keyboard.press("Escape")
+        # Reset tabs is shadcn's destructive button: destructive text on a destructive tint.
+        reset = page.get_by_role("button", name="Reset tabs")
+        colours = reset.evaluate("""(el) => {
+            const probe = document.createElement('span');
+            probe.style.color = 'var(--destructive)';
+            el.parentElement.append(probe);
+            const destructive = getComputedStyle(probe).color;
+            probe.remove();
+            const s = getComputedStyle(el);
+            return { text: s.color, background: s.backgroundColor, destructive };
+        }""")
+        assert colours["text"] == colours["destructive"] and colours["background"] not in ("rgba(0, 0, 0, 0)", "transparent"), (mode, colours)
+        reset.scroll_into_view_if_needed()
+        evidence(page, f"390x844-{mode}-reset-tabs")
     page.emulate_media(color_scheme="light")
-    print("Floating: the Display menu and section hints use the translucent glass in light and dark, and the Display menu grows past its size from its anchor and settles", flush=True)
+    print("Floating: the Display menu and section hints use the translucent glass in light and dark, and the Display menu grows past its size from its anchor and settles; Reset tabs is destructive in both", flush=True)
 
 
 def verify_indicator_motion(page: Page) -> None:
