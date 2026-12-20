@@ -1,4 +1,5 @@
 import type { DestinationId } from "./destinations";
+import type { ListEntry, NavigationPreferences } from "./navigation-preferences";
 import type { KeyboardEvent, PointerEvent } from "react";
 
 import { Eye, EyeOff, GripVertical } from "lucide-react";
@@ -11,25 +12,30 @@ import {
   canHide,
   defaultPreferences,
   destinationById,
-  moveVisible,
-  reorderVisible,
+  fromList,
+  hiddenMarker,
+  moveInList,
   toggleHidden,
+  toList,
 } from "./navigation-preferences";
 
 const reorderSpring = { type: "spring", stiffness: 440, damping: 36 } as const;
 
 interface RowProps {
   id: DestinationId;
+  hidden: boolean;
+  /** The row's place among visible destinations; hidden rows have none. */
   position: number;
   hideDisabled: boolean;
   onToggleHidden: (id: DestinationId) => void;
   onMove: (id: DestinationId, offset: -1 | 1) => void;
-  onDragEnd: () => void;
+  onDragEnd: (id: DestinationId) => void;
   register: (key: string, element: HTMLButtonElement | null) => void;
 }
 
 function CustomizeRow({
   id,
+  hidden,
   position,
   hideDisabled,
   onToggleHidden,
@@ -39,7 +45,10 @@ function CustomizeRow({
 }: RowProps) {
   const { label, icon: Icon } = destinationById(id);
   const controls = useDragControls();
-  const inBar = position < barSize;
+  const inBar = !hidden && position < barSize;
+  const place = hidden
+    ? "hidden"
+    : `position ${position + 1}, ${inBar ? "in the tab bar" : "in More"}`;
 
   function startDrag(event: PointerEvent<HTMLButtonElement>) {
     event.preventDefault();
@@ -57,11 +66,11 @@ function CustomizeRow({
       value={id}
       dragListener={false}
       dragControls={controls}
-      onDragEnd={onDragEnd}
+      onDragEnd={() => onDragEnd(id)}
       transition={reorderSpring}
-      className="mobile-lab-row"
+      className={hidden ? "mobile-lab-row mobile-lab-row-muted" : "mobile-lab-row"}
       data-customize-row={id}
-      data-section="visible"
+      data-section={hidden ? "hidden" : "visible"}
       data-in-bar={inBar}
       whileDrag={{ scale: 1.02, zIndex: 2 }}
     >
@@ -69,7 +78,7 @@ function CustomizeRow({
         type="button"
         ref={(element) => register(`grip-${id}`, element)}
         className="mobile-lab-row-action mobile-lab-grip"
-        aria-label={`Reorder ${label}, position ${position + 1}, ${inBar ? "in the tab bar" : "in More"}. Use arrow keys.`}
+        aria-label={`Reorder ${label}, ${place}. Use arrow keys.`}
         onPointerDown={startDrag}
         onKeyDown={moveWithKeys}
       >
@@ -77,16 +86,28 @@ function CustomizeRow({
       </button>
       <Icon aria-hidden="true" />
       <span>{label}</span>
-      <button
-        type="button"
-        ref={(element) => register(`hide-${id}`, element)}
-        className="mobile-lab-row-action"
-        aria-label={`Hide ${label}`}
-        disabled={hideDisabled}
-        onClick={() => onToggleHidden(id)}
-      >
-        <Eye aria-hidden="true" />
-      </button>
+      {hidden ? (
+        <button
+          type="button"
+          ref={(element) => register(`show-${id}`, element)}
+          className="mobile-lab-row-action"
+          aria-label={`Show ${label}`}
+          onClick={() => onToggleHidden(id)}
+        >
+          <EyeOff aria-hidden="true" />
+        </button>
+      ) : (
+        <button
+          type="button"
+          ref={(element) => register(`hide-${id}`, element)}
+          className="mobile-lab-row-action"
+          aria-label={`Hide ${label}`}
+          disabled={hideDisabled}
+          onClick={() => onToggleHidden(id)}
+        >
+          <Eye aria-hidden="true" />
+        </button>
+      )}
     </Reorder.Item>
   );
 }
@@ -105,22 +126,52 @@ function OtherLabel({ empty }: { empty: boolean }) {
 }
 
 /**
+ * The Hidden label is a reorder item that cannot be picked up: rows dragged
+ * past it swap sides, which hides or shows them in one gesture.
+ */
+function HiddenLabel({ empty }: { empty: boolean }) {
+  return (
+    <Reorder.Item
+      value={hiddenMarker}
+      dragListener={false}
+      transition={reorderSpring}
+      className="mobile-lab-list-break"
+      data-list-break="hidden"
+    >
+      <span>Hidden</span>
+      {empty ? <span className="mobile-lab-row-detail">No hidden items</span> : null}
+    </Reorder.Item>
+  );
+}
+
+function describeMove(next: NavigationPreferences, id: DestinationId) {
+  const label = destinationById(id).label;
+  if (next.hidden.includes(id)) return `${label} hidden`;
+  const position = next.visible.indexOf(id) + 1;
+  const place = position <= barSize ? "in the tab bar" : "in More";
+  return `${label} moved to position ${position}, ${place}`;
+}
+
+/**
  * The one customization list, presented as a sheet from More and as a pushed
  * page from Settings. As in Linear, the bar always shows the first three
  * visible destinations: Pinned is simply the top of one ordered list, so
- * dragging a row across the Other label changes the bar. Hidden ones appear
- * in neither the bar nor More.
+ * dragging a row across the Other label changes the bar, and dragging it
+ * across the Hidden label hides or shows it.
  */
 export function DestinationOrderList() {
   const [preferences, updatePreferences] = useNavigationPreferences();
   // During a pointer drag the list reorders locally; the shared order commits
   // on release so the bar does not reshuffle under the finger.
-  const [draft, setDraft] = useState<readonly DestinationId[] | null>(null);
+  const [draft, setDraft] = useState<readonly ListEntry[] | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  // Set when a move would leave fewer than three visible, until the next change.
+  const [floorBlocked, setFloorBlocked] = useState(false);
   const controlsRef = useRef(new Map<string, HTMLButtonElement>());
   const pendingFocus = useRef<string | null>(null);
   const hideAllowed = canHide(preferences);
-  const order = draft ?? preferences.visible;
+  const list = draft ?? toList(preferences);
+  const markerAt = list.indexOf(hiddenMarker);
   const pinnedLabelId = useId();
 
   useEffect(() => {
@@ -134,27 +185,46 @@ export function DestinationOrderList() {
     else controlsRef.current.delete(key);
   }
 
+  function refuseFloor() {
+    setFloorBlocked(true);
+    setAnnouncement(`The tab bar always shows ${barSize}, so keep at least ${barSize} visible`);
+  }
+
+  function apply(next: NavigationPreferences) {
+    setFloorBlocked(false);
+    updatePreferences(() => next);
+  }
+
   function toggleHide(id: DestinationId) {
     const nowHidden = !preferences.hidden.includes(id);
-    updatePreferences((current) => toggleHidden(current, id));
+    apply(toggleHidden(preferences, id));
     pendingFocus.current = nowHidden ? `show-${id}` : `hide-${id}`;
     setAnnouncement(`${destinationById(id).label} ${nowHidden ? "hidden" : "shown in More"}`);
   }
 
   function move(id: DestinationId, offset: -1 | 1) {
-    const next = moveVisible(preferences, id, offset);
-    updatePreferences(() => next);
+    const next = moveInList(preferences, id, offset);
     pendingFocus.current = `grip-${id}`;
-    const position = next.visible.indexOf(id) + 1;
-    const place = position <= barSize ? "in the tab bar" : "in More";
-    setAnnouncement(`${destinationById(id).label} moved to position ${position}, ${place}`);
+    if (next === preferences) {
+      // Only crossing into Hidden at the floor is refused; the list ends are no-ops.
+      if (offset === 1 && preferences.visible.at(-1) === id) refuseFloor();
+      return;
+    }
+    apply(next);
+    setAnnouncement(describeMove(next, id));
   }
 
-  function commitDrag() {
+  function commitDrag(id: DestinationId) {
     if (!draft) return;
-    const next = draft;
+    const next = fromList(preferences, draft);
     setDraft(null);
-    updatePreferences((current) => reorderVisible(current, next));
+    if (draft.indexOf(hiddenMarker) < barSize) {
+      refuseFloor();
+      return;
+    }
+    if (next === preferences) return;
+    apply(next);
+    setAnnouncement(describeMove(next, id));
   }
 
   return (
@@ -164,61 +234,40 @@ export function DestinationOrderList() {
       </h2>
       <Reorder.Group
         axis="y"
-        values={[...order]}
+        values={[...list]}
         onReorder={setDraft}
         className="mobile-lab-group mobile-lab-split-group"
         aria-labelledby={pinnedLabelId}
       >
-        {order.map((id, position) => (
-          <Fragment key={id}>
-            <CustomizeRow
-              id={id}
-              position={position}
-              hideDisabled={!hideAllowed}
-              onToggleHidden={toggleHide}
-              onMove={move}
-              onDragEnd={commitDrag}
-              register={register}
-            />
-            {position === barSize - 1 ? <OtherLabel empty={order.length === barSize} /> : null}
-          </Fragment>
-        ))}
+        {list.map((entry, index) => {
+          if (entry === hiddenMarker) {
+            return <HiddenLabel key={entry} empty={index === list.length - 1} />;
+          }
+          const hidden = index > markerAt;
+          return (
+            <Fragment key={entry}>
+              <CustomizeRow
+                id={entry}
+                hidden={hidden}
+                position={index}
+                hideDisabled={!hideAllowed}
+                onToggleHidden={toggleHide}
+                onMove={move}
+                onDragEnd={commitDrag}
+                register={register}
+              />
+              {index === barSize - 1 && !hidden ? (
+                <OtherLabel empty={markerAt === barSize} />
+              ) : null}
+            </Fragment>
+          );
+        })}
       </Reorder.Group>
-      <p className="mobile-lab-section-hint">
-        {hideAllowed
-          ? `The top ${barSize} are pinned to the tab bar. Drag a row past Other to swap it out.`
+      <p className="mobile-lab-section-hint" data-floor-blocked={floorBlocked}>
+        {hideAllowed && !floorBlocked
+          ? `The top ${barSize} are pinned to the tab bar. Drag a row past Other to swap it out, or into Hidden to hide it.`
           : `The tab bar always shows ${barSize}, so keep at least ${barSize} visible.`}
       </p>
-      <h2 className="mobile-lab-section-label">Hidden</h2>
-      {preferences.hidden.length === 0 ? (
-        <p className="mobile-lab-group mobile-lab-empty-group">No hidden items</p>
-      ) : (
-        <ul className="mobile-lab-group" aria-label="Hidden destinations">
-          {preferences.hidden.map((id) => {
-            const { label, icon: Icon } = destinationById(id);
-            return (
-              <li
-                key={id}
-                className="mobile-lab-row mobile-lab-row-muted"
-                data-customize-row={id}
-                data-section="hidden"
-              >
-                <Icon aria-hidden="true" />
-                <span>{label}</span>
-                <button
-                  type="button"
-                  ref={(element) => register(`show-${id}`, element)}
-                  className="mobile-lab-row-action"
-                  aria-label={`Show ${label}`}
-                  onClick={() => toggleHide(id)}
-                >
-                  <EyeOff aria-hidden="true" />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
       <p className="mobile-lab-section-hint">
         Hidden destinations stay out of the bar and More. Customize stays in the More header.
       </p>
@@ -227,7 +276,7 @@ export function DestinationOrderList() {
         className="mobile-lab-reset"
         onClick={() => {
           setDraft(null);
-          updatePreferences(() => defaultPreferences);
+          apply(defaultPreferences);
           setAnnouncement("Tabs reset");
         }}
       >
