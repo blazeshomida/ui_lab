@@ -8,6 +8,7 @@ import { BottomNavigation } from "./BottomNavigation";
 import { basePath, destinationForRoute, nestedPageForRoute } from "./destinations";
 import { ExperimentContext } from "./experiment-context";
 import { defaultPreferences } from "./navigation-preferences";
+import { TopActions } from "./TopActions";
 import "./mobile-navigation.css";
 
 const darkQuery = "(prefers-color-scheme: dark)";
@@ -59,7 +60,7 @@ export function MobileNavigation() {
               <div className="mobile-lab-toolbar mobile-lab-toolbar-nested">
                 <Link
                   to={`${basePath}/settings`}
-                  className="mobile-lab-back"
+                  className="mobile-lab-back mobile-lab-glass"
                   aria-label="Back to Settings"
                 >
                   <ChevronLeft aria-hidden="true" />
@@ -69,6 +70,7 @@ export function MobileNavigation() {
             ) : (
               <div className="mobile-lab-toolbar">
                 <h1>{destination?.label}</h1>
+                {destination ? <TopActions id={destination.id} label={destination.label} /> : null}
               </div>
             )}
           </header>

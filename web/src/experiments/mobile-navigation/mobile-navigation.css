@@ -73,6 +73,47 @@
   letter-spacing: -0.03em;
 }
 
+/* A page's top actions share one capsule, 44px tall against the bottom bar's 60px. */
+.mobile-lab-top-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 44px;
+  padding: 0 2px;
+  border-radius: 999px;
+}
+
+.mobile-lab-top-action {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+}
+
+.mobile-lab-top-action svg {
+  width: 20px;
+  height: 20px;
+}
+
+.mobile-lab-top-action:hover,
+.mobile-lab-top-action[data-popup-open] {
+  background: var(--mobile-indicator);
+}
+
+.mobile-lab-top-action:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.mobile-lab-toolbar {
+  min-height: 44px;
+}
+
 .mobile-lab-toolbar-nested {
   justify-content: flex-start;
 }
@@ -90,7 +131,6 @@
   height: 44px;
   flex: none;
   border-radius: 999px;
-  background: var(--muted);
   color: var(--foreground);
 }
 
