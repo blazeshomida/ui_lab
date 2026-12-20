@@ -1,6 +1,5 @@
 import type { MobileDestination } from "./destinations";
 import type { MenuSheet } from "./OverflowMenu";
-import type { Transition } from "motion/react";
 import type { FocusEvent, MouseEvent } from "react";
 
 import { Link, useRouter } from "@tanstack/react-router";
@@ -9,48 +8,36 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { CreateMenu } from "./CreateMenu";
 import { useNavigationPreferences } from "./experiment-context";
+import {
+  contentHidden,
+  contentIn,
+  contentOut,
+  contentShown,
+  instant,
+  pinchHoldShare,
+  pinchShare,
+  reducedFade,
+  sourceHidden,
+  sourceIn,
+  sourceOut,
+  sourceShown,
+  surfaceClose,
+  surfaceOpen,
+} from "./menu-motion";
 import { barDestinations, slotFor } from "./navigation-preferences";
 import { CustomizeSheet, WorkspaceSheet } from "./NavigationSheets";
 import { DestinationMenu, MoreButton } from "./OverflowMenu";
 
-// Bar geometry and motion follow Blaze's reference and Linear's recording: the
-// bar's own glass surface pinches toward its centre while the tabs shrink and
-// blur away, then springs up into the menu, whose rows sharpen in turn.
+// Bar geometry follows Blaze's reference; the motion is shared with the other
+// menus in menu-motion.ts (the bar's surface pinches toward its centre while the
+// tabs shrink and blur away, then springs up into the menu).
 const barHeight = 60;
 const barRadius = 30;
 const expandedRadius = 32;
 const expandedPadding = 10;
 /** Space kept above the expanded bar, as in the reference. */
 const viewportMargin = 100;
-/** How far the surface pinches in, as a share of the bar's width. */
-const pinchWidth = "66%";
-const pinchHold = "70%";
-/** A slightly bouncy spring: the menu grows a little past its height and settles. */
-const growSpring = { type: "spring", stiffness: 340, damping: 24, mass: 1 } as const;
-const settleSpring = { type: "spring", stiffness: 380, damping: 34, mass: 1 } as const;
-const tabsOut = { duration: 0.18, ease: [0.4, 0, 1, 1] } as const;
-const tabsIn = { duration: 0.24, delay: 0.12, ease: [0, 0, 0.2, 1] } as const;
-const menuIn = { duration: 0.24, delay: 0.1, ease: [0, 0, 0.2, 1] } as const;
-const menuOut = { duration: 0.12, ease: [0.4, 0, 1, 1] } as const;
-const fade = { duration: 0.15 } as const;
-const instant = { duration: 0 } as const;
-
-// Opening: the surface pinches in first, holds narrow while it starts to rise,
-// then widens back to the bar's width as the height springs past and settles.
-const surfaceOpen: Transition = {
-  width: {
-    duration: 0.6,
-    times: [0, 0.22, 0.42, 1],
-    ease: ["easeOut", "linear", [0.2, 0.9, 0.25, 1]],
-  },
-  height: { ...growSpring, delay: 0.12 },
-  borderRadius: { ...growSpring, delay: 0.12 },
-};
-const surfaceClose: Transition = {
-  width: { duration: 0.42, times: [0, 0.4, 1], ease: ["easeOut", [0.2, 0.9, 0.25, 1]] },
-  height: settleSpring,
-  borderRadius: settleSpring,
-};
+const percent = (share: number) => `${share * 100}%`;
 
 interface BottomNavigationProps {
   destination: MobileDestination | undefined;
@@ -175,7 +162,15 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
         <div className="mobile-lab-dismiss" data-mobile-dismiss="" aria-hidden="true" />
       ) : null}
       {/* The frame holds the bar's place in the row, so Create stays put while the surface pinches. */}
-      <div className="mobile-lab-bar-frame">
+      <motion.div
+        className="mobile-lab-bar-frame"
+        initial={false}
+        // Create's menu takes the chrome's place: the bar shrinks, blurs and fades as the More tabs do.
+        animate={
+          reduceMotion ? { opacity: createOpen ? 0 : 1 } : createOpen ? sourceHidden : sourceShown
+        }
+        transition={reduceMotion ? reducedFade : createOpen ? sourceOut : sourceIn}
+      >
         <motion.div
           ref={barRef}
           className="mobile-lab-bar mobile-lab-glass"
@@ -185,7 +180,7 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
             width: reduceMotion
               ? "100%"
               : menuOpen
-                ? ["100%", pinchWidth, pinchHold, "100%"]
+                ? ["100%", percent(pinchShare), percent(pinchHoldShare), "100%"]
                 : ["100%", "84%", "100%"],
             height: menuOpen ? expandedHeight : barHeight,
             borderRadius: menuOpen ? expandedRadius : barRadius,
@@ -200,15 +195,9 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
               aria-hidden={menuOpen}
               initial={false}
               animate={
-                reduceMotion
-                  ? { opacity: menuOpen ? 0 : 1 }
-                  : {
-                      opacity: menuOpen ? 0 : 1,
-                      scale: menuOpen ? 0.7 : 1,
-                      filter: menuOpen ? "blur(6px)" : "blur(0px)",
-                    }
+                reduceMotion ? { opacity: menuOpen ? 0 : 1 } : menuOpen ? sourceHidden : sourceShown
               }
-              transition={reduceMotion ? fade : menuOpen ? tabsOut : tabsIn}
+              transition={reduceMotion ? reducedFade : menuOpen ? sourceOut : sourceIn}
             >
               {tabs.map(({ id, label, to, icon: Icon }) => (
                 <Link
@@ -246,14 +235,9 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
             initial={false}
             style={{ visibility: panelHidden ? "hidden" : "visible" }}
             animate={
-              reduceMotion
-                ? { opacity: menuOpen ? 1 : 0 }
-                : {
-                    opacity: menuOpen ? 1 : 0,
-                    filter: menuOpen ? "blur(0px)" : "blur(8px)",
-                  }
+              reduceMotion ? { opacity: menuOpen ? 1 : 0 } : menuOpen ? contentShown : contentHidden
             }
-            transition={reduceMotion ? fade : menuOpen ? menuIn : menuOut}
+            transition={reduceMotion ? reducedFade : menuOpen ? contentIn : contentOut}
             onAnimationComplete={() => {
               if (!menuOpen) setPanelHidden(true);
             }}
@@ -267,7 +251,7 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
             />
           </motion.div>
         </motion.div>
-      </div>
+      </motion.div>
       <CreateMenu open={createOpen} onOpenChange={setCreateOpen} />
       <WorkspaceSheet
         open={sheet === "workspaces"}
