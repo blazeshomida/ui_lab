@@ -1,23 +1,12 @@
-import type { LucideIcon } from "lucide-react";
-import type { ComponentProps, ReactElement, ReactNode, RefObject } from "react";
+import type { ReactElement, ReactNode, RefObject } from "react";
 
 import { Dialog } from "@base-ui/react/dialog";
-import {
-  Check,
-  ChevronRight,
-  FilePenLine,
-  NotebookPen,
-  PanelBottom,
-  PanelBottomOpen,
-  Plus,
-  Rows3,
-  X,
-} from "lucide-react";
+import { Check, Plus, X } from "lucide-react";
 import { useRef } from "react";
 
 import { Button } from "@/components/ui/button";
 
-import { DestinationOrderList } from "./CustomizeTabs";
+import { customizeDescription, DestinationOrderList } from "./CustomizeTabs";
 import { usePortalContainer } from "./experiment-context";
 
 interface SheetControl {
@@ -61,6 +50,8 @@ function NavigationSheet({
             className="mobile-lab-sheet"
             data-mobile-sheet={variant}
           >
+            {/* The grabber bar marks the sheet as a sheet; close it with the button, Escape or the backdrop. */}
+            <span className="mobile-lab-sheet-grabber" aria-hidden="true" data-mobile-grabber="" />
             <header className="mobile-lab-sheet-header">
               <Dialog.Close
                 render={
@@ -79,39 +70,6 @@ function NavigationSheet({
         </Dialog.Viewport>
       </Dialog.Portal>
     </Dialog.Root>
-  );
-}
-
-const createActions = [
-  { label: "New note", icon: NotebookPen },
-  { label: "New draft", icon: FilePenLine },
-] as const;
-
-export function CreateSheet() {
-  return (
-    <NavigationSheet
-      trigger={
-        <Button className="mobile-lab-create mobile-lab-glass" size="icon-lg" aria-label="Create">
-          <Plus aria-hidden="true" />
-        </Button>
-      }
-      variant="partial"
-      title="Create"
-      description="Choose what to add to your workspace. Demo actions only."
-    >
-      <div className="mobile-lab-group">
-        {createActions.map(({ label, icon: Icon }) => (
-          // Mock actions dismiss the sheet; nothing is written.
-          <Dialog.Close
-            key={label}
-            render={<button type="button" className="mobile-lab-row" aria-label={label} />}
-          >
-            <Icon aria-hidden="true" />
-            <span>{label}</span>
-          </Dialog.Close>
-        ))}
-      </div>
-    </NavigationSheet>
   );
 }
 
@@ -169,77 +127,9 @@ export function CustomizeSheet(control: SheetControl) {
       {...control}
       variant="full"
       title="Customize"
-      description="The order of destinations. The first three appear in the bar."
+      description={customizeDescription}
     >
       <DestinationOrderList />
-    </NavigationSheet>
-  );
-}
-
-interface SheetRowProps extends ComponentProps<"button"> {
-  icon: LucideIcon;
-  label: string;
-}
-
-function SheetRow({ icon: Icon, label, ...props }: SheetRowProps) {
-  // Dialog.Trigger merges its props and ref through the rendered element.
-  return (
-    <button type="button" className="mobile-lab-row" {...props}>
-      <Icon aria-hidden="true" />
-      <span>{label}</span>
-      <ChevronRight aria-hidden="true" className="mobile-lab-row-chevron" />
-    </button>
-  );
-}
-
-export function FullSheetExample() {
-  return (
-    <NavigationSheet
-      trigger={<SheetRow icon={PanelBottomOpen} label="Full-screen sheet" />}
-      variant="full"
-      title="New note"
-      description="A full-height mock composer. Nothing is saved."
-    >
-      <label className="mobile-lab-field">
-        Title
-        <input placeholder="Untitled note" />
-      </label>
-      <label className="mobile-lab-field">
-        Note
-        <textarea rows={6} placeholder="Write something…" />
-      </label>
-    </NavigationSheet>
-  );
-}
-
-export function PartialSheetExample({ long = false }: { long?: boolean }) {
-  return (
-    <NavigationSheet
-      trigger={
-        <SheetRow
-          icon={long ? Rows3 : PanelBottom}
-          label={long ? "Long partial sheet" : "Partial-height sheet"}
-        />
-      }
-      variant="partial"
-      title={long ? "Workspace details" : "Compact sheet"}
-      description={
-        long ? "Scroll the details without moving the sheet." : "A compact, content-sized surface."
-      }
-    >
-      {long ? (
-        <ul className="mobile-lab-group">
-          {Array.from({ length: 24 }, (_, index) => (
-            <li key={index} className="mobile-lab-row">
-              Workspace detail {index + 1}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="mobile-lab-sheet-text">
-          A content-sized example. It rests at the bottom and keeps its height while it moves.
-        </p>
-      )}
     </NavigationSheet>
   );
 }
