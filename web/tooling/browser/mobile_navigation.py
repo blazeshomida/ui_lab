@@ -497,7 +497,7 @@ def verify_create_menu(page: Page, more: Locator, width: int, height: int) -> No
     page.keyboard.press("Escape")
     expect(menu).to_have_count(0)
     page.wait_for_timeout(250)
-    verify_morph(page, create, CREATE_MENU, "bottom-end", 60, 28)
+    verify_morph(page, create, CREATE_MENU, "bottom-end", (60, 60), 28)
     evidence(page, f"{width}x{height}-create-morph", MORPH_FRAMES_HOLDER)
     page.keyboard.press("Escape")
     expect(menu).to_have_count(0)
@@ -595,8 +595,8 @@ def inset_values(clip: str, width: float, height: float) -> list[float]:
     return [inset_length(t, r) for t, r in zip(tokens, references)]
 
 
-def verify_morph(page: Page, trigger: Locator, selector: str, corner: str, size: int, radius: int) -> None:
-    """A menu that grows out of its button starts clipped to the button's circle at the anchored corner."""
+def verify_morph(page: Page, trigger: Locator, selector: str, corner: str, size: tuple[float, float], radius: int) -> None:
+    """A menu that grows out of its source starts clipped to the source's shape (`size` is width, height) at the anchored corner."""
     page.evaluate(MORPH_SAMPLER, selector)
     trigger.click()
     page.wait_for_timeout(740)
@@ -608,7 +608,7 @@ def verify_morph(page: Page, trigger: Locator, selector: str, corner: str, size:
     # The first frame is (nearly) the button: only a corner the button's size stays unclipped.
     visible_w = first["width"] - left - right
     visible_h = first["height"] - top - bottom
-    assert visible_w <= size + 24 and visible_h <= size + 24, first
+    assert visible_w <= size[0] + 24 and visible_h <= size[1] + 24, (first, size)
     if corner == "bottom-end":
         assert bottom <= 1 and right <= 1 and top > first["height"] * 0.4, first
     else:
@@ -656,15 +656,21 @@ def verify_top_actions(page: Page, width: int, height: int) -> None:
     page.goto(BASE + ROUTE)
     heading(page, "Inbox")
     filter_button = page.get_by_role("button", name="Filter")
-    resting = filter_button.bounding_box()
-    verify_morph(page, filter_button, ".mobile-lab-top-menu", "top-end", 40, 20)
+    group = page.locator(".mobile-lab-top-actions")
+    resting = group.bounding_box()
+    assert resting
+    verify_morph(page, filter_button, ".mobile-lab-top-menu", "top-end", (resting["width"], resting["height"]), 20)
     popup = page.locator(".mobile-lab-top-menu")
     expect(popup.get_by_role("menuitem").first).to_be_visible()
     box = popup.bounding_box()
-    assert resting and box
-    # It grows out of the button, anchored at the button's top-right corner.
+    assert box
+    # It grows out of the whole group, anchored at the capsule's top-right corner.
     assert abs(box["x"] + box["width"] - (resting["x"] + resting["width"])) <= 2, (box, resting)
     assert abs(box["y"] - resting["y"]) <= 2, (box, resting)
+    # The group itself pinches, blurs and fades away while the menu is open.
+    expect(group).to_have_attribute("data-menu-open", "true")
+    style = group.evaluate("(el) => [getComputedStyle(el).opacity, getComputedStyle(el).filter, getComputedStyle(el).pointerEvents]")
+    assert style == ["0", "blur(6px)", "none"], style
     # Unlike Create, it leaves the bar and Create in place.
     for selector in [".mobile-lab-chrome > .mobile-lab-bar-frame", ".mobile-lab-chrome > .mobile-lab-create"]:
         assert page.locator(selector).evaluate("(el) => getComputedStyle(el).opacity") == "1", selector
@@ -672,6 +678,8 @@ def verify_top_actions(page: Page, width: int, height: int) -> None:
     page.keyboard.press("Escape")
     expect(popup).to_have_count(0)
     expect(filter_button).to_be_focused()
+    expect(group).to_have_attribute("data-menu-open", "false")
+    page.wait_for_function("() => getComputedStyle(document.querySelector('.mobile-lab-top-actions')).opacity === '1'")
     # A nested page leads with a back button and has no capsule of its own.
     page.goto(BASE + ROUTE + "/settings/tabs")
     heading(page, "Customize tabs")
@@ -679,7 +687,7 @@ def verify_top_actions(page: Page, width: int, height: int) -> None:
     expect(back).to_be_visible()
     assert "mobile-lab-glass" in (back.get_attribute("class") or "")
     expect(page.locator(".mobile-lab-top-actions")).to_have_count(0)
-    print(f"{width}x{height} Top actions: per-page capsules smaller than the bar, menus, and nested back button passed", flush=True)
+    print(f"{width}x{height} Top actions: per-page capsules smaller than the bar, menus growing out of the whole capsule as it folds away, and nested back button passed", flush=True)
 
 
 def sheet_top(page: Page) -> float:
