@@ -8,7 +8,7 @@ export type Appearance = "light" | "dark" | "system";
 export const appearanceLabels = {
   light: "Light",
   dark: "Dark",
-  system: "Automatic",
+  system: "System",
 } as const satisfies Record<Appearance, string>;
 
 export function isAppearance(value: unknown): value is Appearance {

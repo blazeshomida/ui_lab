@@ -109,7 +109,7 @@ function DisplayRow() {
                 if (isAppearance(value)) setAppearance(value);
               }}
             >
-              {(["light", "dark", "system"] as const).map((value) => (
+              {(["system", "light", "dark"] as const).map((value) => (
                 <Menu.RadioItem
                   key={value}
                   value={value}
