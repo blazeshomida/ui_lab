@@ -11,10 +11,27 @@
 }
 
 .mobile-lab-theme.dark {
-  /* Muted and accent share a value in both presets; in light the background
-     reads as the raised selection, in dark the accent does. */
-  --mobile-indicator: var(--accent);
+  /*
+   * Dark surfaces sampled from Blaze's Linear iOS screenshots, scoped to the
+   * experiment: a near-black page, darker grouped rows, a grey glass bar and
+   * menu, and a clearly lighter grey selection. The global preset's dark muted
+   * and accent are the same grey, so its selection vanished on the bar.
+   */
+  --background: #0d0d0d;
+  --muted: #141414;
+  --muted-foreground: #a8a8a8;
+  --accent: #2c2c2c;
+  --popover: #1f1f1f;
+  --border: rgb(255 255 255 / 8%);
+  --mobile-glass: color-mix(in srgb, #202020 90%, transparent);
+  --mobile-indicator: #343434;
   color-scheme: dark;
+}
+
+/* Sheets sit a step above the page, and their grouped rows a step above the sheet. */
+.mobile-lab-theme.dark .mobile-lab-sheet {
+  --background: #171717;
+  --muted: #1f1f1f;
 }
 
 .mobile-lab {
@@ -485,6 +502,11 @@ li[data-customize-row] {
 
 .mobile-lab-bar .mobile-lab-slot:hover {
   background: transparent;
+}
+
+/* In dark, as in Linear, every bar icon is full strength; the pill marks the selection. */
+.mobile-lab-theme.dark .mobile-lab-bar .mobile-lab-slot {
+  color: var(--foreground);
 }
 
 .mobile-lab-bar .mobile-lab-slot svg {

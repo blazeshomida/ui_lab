@@ -496,6 +496,24 @@ def verify_reduced(page: Page) -> None:
     print("Reduced motion: sheets have zero CSS duration, the bar expands instantly, indicator settles, focus restored", flush=True)
 
 
+# Resolve each surface's colour, composited over the page, to a 0-255 grey level.
+SURFACE_LEVELS = """() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const page = getComputedStyle(document.querySelector('.mobile-lab-theme')).backgroundColor;
+    const level = (color) => {
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = page; ctx.fillRect(0, 0, 1, 1);
+        ctx.fillStyle = color; ctx.fillRect(0, 0, 1, 1);
+        const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const bg = (selector) => getComputedStyle(document.querySelector(selector)).backgroundColor;
+    return { page: level(page), bar: level(bg('.mobile-lab-bar')), indicator: level(bg('[data-mobile-indicator]')) };
+}"""
+
+
 def set_appearance(page: Page, current: str, choice: str) -> None:
     page.goto(BASE + ROUTE + "/settings")
     heading(page, "Settings")
@@ -531,6 +549,10 @@ def verify_appearance(page: Page) -> None:
         bar_link(page, "Reviews").click()
         active(page, "reviews")
         evidence(page, f"390x844-{mode}-primary-selected")
+        # The selection must read against the glass bar at a glance in both modes.
+        levels = page.evaluate(SURFACE_LEVELS)
+        assert levels["indicator"] - levels["bar"] >= (6 if mode == "light" else 18), (mode, levels)
+        assert levels["bar"] - levels["page"] >= (-30 if mode == "light" else 10), (mode, levels)
         more.click()
         expanded = page.locator('.mobile-lab-bar[data-expanded="true"]')
         expect(expanded).to_be_visible()
