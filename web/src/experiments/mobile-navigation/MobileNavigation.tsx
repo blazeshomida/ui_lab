@@ -31,8 +31,8 @@ export function MobileNavigation() {
   const routeId = useMatches({ select: (matches) => matches.at(-1)?.routeId });
   const destination = destinationForRoute(routeId);
   const nestedPage = nestedPageForRoute(routeId);
-  // Session-only appearance scoped to this experiment; light by default.
-  const [appearance, setAppearance] = useState<Appearance>("light");
+  // Session-only appearance scoped to this experiment; it follows the system by default.
+  const [appearance, setAppearance] = useState<Appearance>("system");
   const prefersDark = usePrefersDark();
   const dark = appearance === "dark" || (appearance === "system" && prefersDark);
   const portalContainer = useRef<HTMLDivElement>(null);
