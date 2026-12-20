@@ -860,7 +860,8 @@ SCRUB_SAMPLER = """() => {
         const track = document.querySelector('.mobile-lab-track');
         if (el && track) {
             const r = el.getBoundingClientRect();
-            window.__scrubFrames.push({ t: now - started, centre: r.left + r.width / 2 - track.getBoundingClientRect().left });
+            const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius);
+            window.__scrubFrames.push({ t: now - started, centre: r.left + r.width / 2 - track.getBoundingClientRect().left, width: r.width, height: r.height, radius });
         }
         if (now - started < 2500) requestAnimationFrame(sample);
     }
@@ -909,6 +910,10 @@ def verify_bar_scrub(page: Page) -> None:
     assert min(centres) < start[0] - track_left + 12, centres
     assert any(abs(c - (slot_centre(page, slots[1])[0] - track_left)) < 20 for c in centres), centres
     assert abs(centres[-1] - (end[0] - track_left)) < 2, (centres[-1], end[0] - track_left)
+    # It stays a pill on every frame: fully rounded ends, and it widens with speed rather than scaling.
+    assert all(frame["radius"] >= frame["height"] / 2 for frame in frames), [f for f in frames if f["radius"] < f["height"] / 2][:3]
+    slot_width = page.locator('[data-mobile-slot="inbox"]').bounding_box()["width"]
+    assert max(frame["width"] for frame in frames) > slot_width + 2, (slot_width, [f["width"] for f in frames])
     # The release didn't also click the tab under it a second time, and focus stays put.
     assert page.url.endswith(page.locator(f'[data-mobile-slot="{target}"]').get_attribute("href") or ""), page.url
     # Releasing on More opens it; the indicator stays on the route's slot.
