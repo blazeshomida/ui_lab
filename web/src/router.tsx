@@ -12,7 +12,11 @@ import { Activity, ChartNoAxesCombined, Layers, Settings, Wallet } from "lucide-
 
 import { App } from "@/App";
 import { Counter } from "@/experiments/counter/Counter";
-import { MobileDemoPage } from "@/experiments/mobile-navigation/DemoPage";
+import {
+  MobileCustomizeTabsPage,
+  MobileDemoPage,
+  MobileNotificationsPage,
+} from "@/experiments/mobile-navigation/DemoPage";
 import {
   DemoPage,
   DraftAccount,
@@ -65,30 +69,60 @@ const mobileNavigationRoute = createRoute({
     "MobileNavigation",
   ),
 });
-const mobileHome = createRoute({
-  getParentRoute: () => mobileNavigationRoute,
-  path: "/",
-  component: () => <MobileDemoPage id="home" />,
-});
 const mobileInbox = createRoute({
   getParentRoute: () => mobileNavigationRoute,
-  path: "inbox",
+  path: "/",
   component: () => <MobileDemoPage id="inbox" />,
 });
-const mobileActivity = createRoute({
+const mobileReviews = createRoute({
   getParentRoute: () => mobileNavigationRoute,
-  path: "activity",
-  component: () => <MobileDemoPage id="activity" />,
+  path: "reviews",
+  component: () => <MobileDemoPage id="reviews" />,
 });
-const mobileSearch = createRoute({
+const mobileMyIssues = createRoute({
   getParentRoute: () => mobileNavigationRoute,
-  path: "search",
-  component: () => <MobileDemoPage id="search" />,
+  path: "my-issues",
+  component: () => <MobileDemoPage id="my-issues" />,
+});
+const mobileFavorites = createRoute({
+  getParentRoute: () => mobileNavigationRoute,
+  path: "favorites",
+  component: () => <MobileDemoPage id="favorites" />,
+});
+const mobileDrafts = createRoute({
+  getParentRoute: () => mobileNavigationRoute,
+  path: "drafts",
+  component: () => <MobileDemoPage id="drafts" />,
+});
+const mobileWorkspace = createRoute({
+  getParentRoute: () => mobileNavigationRoute,
+  path: "workspace",
+  component: () => <MobileDemoPage id="workspace" />,
+});
+const mobileTeams = createRoute({
+  getParentRoute: () => mobileNavigationRoute,
+  path: "teams",
+  component: () => <MobileDemoPage id="teams" />,
 });
 const mobileSettings = createRoute({
   getParentRoute: () => mobileNavigationRoute,
   path: "settings",
   component: () => <MobileDemoPage id="settings" />,
+});
+const mobileSettingsTabs = createRoute({
+  getParentRoute: () => mobileNavigationRoute,
+  path: "settings/tabs",
+  component: MobileCustomizeTabsPage,
+});
+const mobileSettingsNotifications = createRoute({
+  getParentRoute: () => mobileNavigationRoute,
+  path: "settings/notifications",
+  component: MobileNotificationsPage,
+});
+const mobileSearch = createRoute({
+  getParentRoute: () => mobileNavigationRoute,
+  path: "search",
+  component: () => <MobileDemoPage id="search" />,
 });
 
 const navigationRoute = createRoute({
@@ -734,11 +768,17 @@ export const router = createRouter({
     indexRoute,
     counterRoute,
     mobileNavigationRoute.addChildren([
-      mobileHome,
       mobileInbox,
-      mobileActivity,
-      mobileSearch,
+      mobileReviews,
+      mobileMyIssues,
+      mobileFavorites,
+      mobileDrafts,
+      mobileWorkspace,
+      mobileTeams,
       mobileSettings,
+      mobileSettingsTabs,
+      mobileSettingsNotifications,
+      mobileSearch,
     ]),
     navigationRoute.addChildren([
       navigationIndex,

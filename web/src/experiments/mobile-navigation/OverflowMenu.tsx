@@ -1,76 +1,146 @@
+import type { MobileDestination } from "./destinations";
 import type { ReactNode } from "react";
 
 import { Popover } from "@base-ui/react/popover";
 import { Link, useRouter } from "@tanstack/react-router";
-import { Check, Ellipsis } from "lucide-react";
+import { ArrowUpDown, ChevronsUpDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
-import { overflowDestinations } from "./destinations";
-import { usePortalContainer } from "./portal-container";
+import { useNavigationPreferences, usePortalContainer } from "./experiment-context";
+import { menuDestinations } from "./navigation-preferences";
+import { CustomizeSheet, WorkspaceSheet, workspaceName } from "./NavigationSheets";
 
 interface OverflowMenuProps {
-  active: boolean;
-  current: string | undefined;
+  /** The current destination when it lives under More, not in the bar. */
+  current: MobileDestination | undefined;
   indicator: ReactNode;
 }
 
-export function OverflowMenu({ active, current, indicator }: OverflowMenuProps) {
+type MenuSheet = "workspaces" | "customize";
+
+export function OverflowMenu({ current, indicator }: OverflowMenuProps) {
   const router = useRouter();
   const container = usePortalContainer();
+  const [preferences] = useNavigationPreferences();
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  const [sheet, setSheet] = useState<MenuSheet | null>(null);
+  // A sheet opens only after the popover has finished closing, so the two
+  // overlays never overlap and focus has a single owner at a time.
+  const pendingSheet = useRef<MenuSheet | null>(null);
 
   // History traversal can change destinations without pressing a navigation link.
   useEffect(() => router.subscribe("onResolved", () => setOpen(false)), [router]);
 
+  function openSheet(next: MenuSheet) {
+    pendingSheet.current = next;
+    setOpen(false);
+  }
+
+  function closeSheet(isOpen: boolean) {
+    if (!isOpen) setSheet(null);
+  }
+
+  const CurrentIcon = current?.icon;
+
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger
-        render={<Button variant="ghost" size="lg" />}
-        className="mobile-lab-slot"
-        data-mobile-slot="more"
-        data-selected={active}
-        aria-label={active ? `More, current destination: ${current}` : "More"}
+    <>
+      <Popover.Root
+        open={open}
+        onOpenChange={setOpen}
+        onOpenChangeComplete={(isOpen) => {
+          if (!isOpen && pendingSheet.current) {
+            setSheet(pendingSheet.current);
+            pendingSheet.current = null;
+          }
+        }}
       >
-        {active && indicator}
-        <Ellipsis aria-hidden="true" size={20} strokeWidth={1.8} />
-        <span>{active ? current : "More"}</span>
-      </Popover.Trigger>
-      <Popover.Portal container={container}>
-        <Popover.Positioner
-          side="top"
-          align="end"
-          sideOffset={12}
-          className="mobile-lab-popover-positioner"
+        <Popover.Trigger
+          ref={triggerRef}
+          render={<Button variant="ghost" size="lg" />}
+          className="mobile-lab-slot"
+          data-mobile-slot="more"
+          data-selected={current !== undefined}
+          aria-label={current ? `More, current destination: ${current.label}` : "More"}
         >
-          <Popover.Popup
-            ref={popupRef}
-            // Keyboard opens focus the first destination; pointer opens keep the
-            // list unhighlighted until the person moves through it.
-            initialFocus={(openType) => (openType === "keyboard" ? true : popupRef.current)}
-            className="mobile-lab-popover"
+          {current && indicator}
+          {CurrentIcon ? (
+            <span className="mobile-lab-slot-current">
+              <CurrentIcon aria-hidden="true" size={22} strokeWidth={1.8} />
+              <ChevronsUpDown aria-hidden="true" size={12} className="mobile-lab-slot-chevrons" />
+            </span>
+          ) : (
+            <ChevronsUpDown aria-hidden="true" size={22} strokeWidth={1.8} />
+          )}
+        </Popover.Trigger>
+        <Popover.Portal container={container}>
+          <Popover.Positioner
+            side="top"
+            align="end"
+            sideOffset={12}
+            className="mobile-lab-popover-positioner"
           >
-            <header className="mobile-lab-popover-header">
-              <Popover.Title className="mobile-lab-popover-title">Destinations</Popover.Title>
-            </header>
-            {overflowDestinations.map(({ id, label, to, icon: Icon }) => (
-              <Link
-                key={id}
-                to={to}
-                activeOptions={{ exact: true, includeSearch: false, includeHash: false }}
-                className="mobile-lab-menu-link"
-                onClick={() => setOpen(false)}
-              >
-                <Icon aria-hidden="true" size={19} />
-                <span>{label}</span>
-                {current === label && <Check aria-hidden="true" size={17} />}
-              </Link>
-            ))}
-          </Popover.Popup>
-        </Popover.Positioner>
-      </Popover.Portal>
-    </Popover.Root>
+            <Popover.Popup
+              ref={popupRef}
+              // Keyboard opens focus the first control; pointer opens keep the
+              // list unhighlighted until the person moves through it.
+              initialFocus={(openType) => (openType === "keyboard" ? true : popupRef.current)}
+              className="mobile-lab-popover"
+            >
+              <Popover.Title className="sr-only">Destinations</Popover.Title>
+              <header className="mobile-lab-popover-header">
+                <button
+                  type="button"
+                  className="mobile-lab-workspace-button"
+                  aria-haspopup="dialog"
+                  aria-label={`Switch workspace, ${workspaceName}`}
+                  onClick={() => openSheet("workspaces")}
+                >
+                  <span>{workspaceName}</span>
+                  <ChevronsUpDown aria-hidden="true" size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="mobile-lab-popover-icon"
+                  aria-haspopup="dialog"
+                  aria-label="Customize tabs"
+                  onClick={() => openSheet("customize")}
+                >
+                  <ArrowUpDown aria-hidden="true" size={19} />
+                </button>
+              </header>
+              <nav aria-label="All destinations">
+                {menuDestinations(preferences).map(({ id, label, to, icon: Icon }) => (
+                  <Link
+                    key={id}
+                    to={to}
+                    activeOptions={{ exact: true, includeSearch: false, includeHash: false }}
+                    className="mobile-lab-menu-link"
+                    data-menu-destination={id}
+                    onClick={() => setOpen(false)}
+                  >
+                    <Icon aria-hidden="true" size={19} />
+                    <span>{label}</span>
+                  </Link>
+                ))}
+              </nav>
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+      <WorkspaceSheet
+        open={sheet === "workspaces"}
+        onOpenChange={closeSheet}
+        finalFocus={triggerRef}
+      />
+      <CustomizeSheet
+        open={sheet === "customize"}
+        onOpenChange={closeSheet}
+        finalFocus={triggerRef}
+      />
+    </>
   );
 }

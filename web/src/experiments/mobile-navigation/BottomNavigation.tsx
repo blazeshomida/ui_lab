@@ -1,19 +1,21 @@
-import type { destinationForRoute } from "./destinations";
+import type { MobileDestination } from "./destinations";
 
 import { Link } from "@tanstack/react-router";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { useId } from "react";
 
-import { primaryDestinations, slotForDestination } from "./destinations";
+import { useNavigationPreferences } from "./experiment-context";
+import { barDestinations, slotFor } from "./navigation-preferences";
 import { CreateSheet } from "./NavigationSheets";
 import { OverflowMenu } from "./OverflowMenu";
 
 interface BottomNavigationProps {
-  destination: ReturnType<typeof destinationForRoute>;
+  destination: MobileDestination | undefined;
 }
 
 export function BottomNavigation({ destination }: BottomNavigationProps) {
-  const activeSlot = slotForDestination(destination);
+  const [preferences] = useNavigationPreferences();
+  const activeSlot = slotFor(destination, preferences);
   const reduceMotion = useReducedMotion();
   const layoutGroupId = useId();
   const indicator = (
@@ -31,7 +33,7 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
     <footer className="mobile-lab-chrome">
       <LayoutGroup id={layoutGroupId}>
         <nav aria-label="Mobile destinations" className="mobile-lab-bar mobile-lab-glass">
-          {primaryDestinations.map(({ id, label, to, icon: Icon }) => (
+          {barDestinations(preferences).map(({ id, label, to, icon: Icon }) => (
             <Link
               key={id}
               to={to}
@@ -41,13 +43,12 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
               data-selected={activeSlot === id}
             >
               {activeSlot === id && indicator}
-              <Icon aria-hidden="true" size={20} strokeWidth={1.8} />
-              <span>{label}</span>
+              <Icon aria-hidden="true" size={22} strokeWidth={1.8} />
+              <span className="sr-only">{label}</span>
             </Link>
           ))}
           <OverflowMenu
-            active={activeSlot === "more"}
-            current={destination?.label}
+            current={activeSlot === "more" ? destination : undefined}
             indicator={indicator}
           />
         </nav>

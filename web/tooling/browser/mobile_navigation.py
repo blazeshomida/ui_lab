@@ -105,6 +105,9 @@ def motion_frames(frames: list, direction: str, resting_top: float, height: floa
 
 
 def verify_sheet(page: Page, trigger: Locator, variant: str, label: str, width: int, height: int) -> None:
+    # Playwright scrolls a trigger into view before clicking; do it first so the
+    # baseline reflects the scroll position the sheet must preserve.
+    trigger.evaluate("(el) => el.scrollIntoView({ block: 'center' })")
     start_scroll = page.evaluate("scrollY")
     enter = capture(page, trigger.click)
     sheet = page.locator(SHEET)
@@ -142,12 +145,70 @@ def verify_sheet(page: Page, trigger: Locator, variant: str, label: str, width: 
     print(f"{width}x{height} {label}: {len(enter)} entry / {len(exit_frames)} exit frames; stable height {rect['height']:.1f}, scroll {start_scroll}", flush=True)
 
 
+ROUTES = [
+    ("", "Inbox", "inbox"), ("/reviews", "Reviews", "reviews"),
+    ("/my-issues", "My Issues", "my-issues"), ("/favorites", "Favorites", "more"),
+    ("/drafts", "Drafts", "more"), ("/workspace", "Workspace", "more"),
+    ("/teams", "Teams", "more"), ("/settings", "Settings", "more"),
+    ("/search", "Search", "more"), ("/settings/tabs", "Customize tabs", "more"),
+    ("/settings/notifications", "Notifications", "more"),
+]
+
+
+def bar_link(page: Page, label: str) -> Locator:
+    return page.get_by_label("Mobile destinations").get_by_role("link", name=label, exact=True)
+
+
+def verify_more_sheets(page: Page, more: Locator) -> None:
+    """The More header opens sheets only after the popover closes; focus returns to More."""
+    sheet = page.locator(SHEET)
+    popover = page.locator(".mobile-lab-popover")
+    more.click()
+    page.get_by_role("button", name="Customize tabs").click()
+    expect(sheet).to_be_visible()
+    expect(popover).to_have_count(0)
+    expect(sheet).to_have_attribute("data-mobile-sheet", "full")
+    expect(page.get_by_role("heading", name="Customize", exact=True)).to_be_visible()
+    expect(sheet.locator("[data-customize-row]")).to_have_count(9)
+    page.wait_for_timeout(450)
+    page.keyboard.press("Escape")
+    expect(sheet).to_have_count(0)
+    expect(more).to_be_focused()
+    more.click()
+    page.get_by_role("button", name="Switch workspace, Fieldnotes").click()
+    expect(sheet).to_be_visible()
+    expect(popover).to_have_count(0)
+    expect(sheet).to_have_attribute("data-mobile-sheet", "partial")
+    page.wait_for_timeout(350)
+    page.get_by_role("button", name="Fieldnotes, current workspace").click()
+    expect(sheet).to_have_count(0)
+    expect(more).to_be_focused()
+
+
+def verify_settings(page: Page) -> None:
+    """Customize tabs is a pushed page from Settings; Display drives the scoped theme."""
+    theme = page.locator(".mobile-lab-theme")
+    page.get_by_role("link", name="Customize tabs").click()
+    heading(page, "Customize tabs")
+    active(page, "more")
+    expect(page.locator("[data-customize-row]")).to_have_count(9)
+    expect(page.locator(SHEET)).to_have_count(0)
+    page.get_by_role("link", name="Back to Settings").click()
+    heading(page, "Settings")
+    page.get_by_role("link", name="Notifications").click()
+    heading(page, "Notifications")
+    page.go_back()
+    heading(page, "Settings")
+    page.get_by_role("button", name="Display: Light").click()
+    page.get_by_role("menuitemradio", name="Dark").click()
+    expect(theme).to_have_class("mobile-lab-theme dark")
+    page.get_by_role("button", name="Display: Dark").click()
+    page.get_by_role("menuitemradio", name="Light").click()
+    expect(theme).to_have_class("mobile-lab-theme")
+
+
 def verify(page: Page, width: int, height: int) -> None:
-    for suffix, label, slot in [
-        ("", "Home", "home"), ("/inbox", "Inbox", "inbox"),
-        ("/activity", "Activity", "activity"), ("/search", "Search", "more"),
-        ("/settings", "Settings", "more"),
-    ]:
+    for suffix, label, slot in ROUTES:
         page.goto(BASE + ROUTE + suffix)
         heading(page, label)
         active(page, slot)
@@ -156,44 +217,58 @@ def verify(page: Page, width: int, height: int) -> None:
         active(page, slot)
         no_overflow(page)
 
-    page.get_by_role("link", name="Home", exact=True).click()
-    heading(page, "Home")
-    active(page, "home")
-    page.get_by_role("link", name="Inbox", exact=True).click()
-    page.get_by_role("link", name="Activity", exact=True).click()
-    heading(page, "Activity")
-    active(page, "activity")
-    page.go_back()
+    bar_link(page, "Inbox").click()
     heading(page, "Inbox")
+    active(page, "inbox")
+    bar_link(page, "Reviews").click()
+    bar_link(page, "My Issues").click()
+    heading(page, "My Issues")
+    active(page, "my-issues")
+    page.go_back()
+    heading(page, "Reviews")
     page.go_forward()
-    heading(page, "Activity")
-    active(page, "activity")
+    heading(page, "My Issues")
+    active(page, "my-issues")
     more = page.locator('[data-mobile-slot="more"]')
     more.focus()
     page.keyboard.press("Enter")
-    search = page.get_by_role("link", name="Search", exact=True)
-    expect(search).to_be_focused()
+    workspace = page.get_by_role("button", name="Switch workspace, Fieldnotes")
+    expect(workspace).to_be_focused()
     page.keyboard.press("Tab")
-    settings = page.get_by_role("link", name="Settings", exact=True)
-    expect(settings).to_be_focused()
+    expect(page.get_by_role("button", name="Customize tabs")).to_be_focused()
+    page.keyboard.press("Tab")
+    menu = page.get_by_label("All destinations")
+    expect(menu.get_by_role("link", name="Inbox", exact=True)).to_be_focused()
     page.keyboard.press("Escape")
     expect(more).to_be_focused()
+    search = page.get_by_role("link", name="Search", exact=True)
     expect(search).to_have_count(0)
     more.click()
-    page.get_by_role("heading", name="Activity", exact=True).click()
+    # Outside press dismisses; the tall menu can cover the page title on small screens.
+    page.mouse.click(8, 8)
     expect(search).to_have_count(0)
     more.click()
     # Pointer opens focus the popup itself, so no destination looks highlighted.
     page.wait_for_function(
         "() => document.activeElement?.classList.contains('mobile-lab-popover')", timeout=1000
     )
+    # Every destination is listed, and the current bar destination is marked.
+    expect(menu.get_by_role("link")).to_have_count(9)
+    expect(menu.get_by_role("link", name="My Issues", exact=True)).to_have_attribute("aria-current", "page")
     evidence(page, f"{width}x{height}-overflow")
+    menu.get_by_role("link", name="Favorites", exact=True).click()
+    heading(page, "Favorites")
+    active(page, "more")
+    expect(more).to_have_accessible_name("More, current destination: Favorites")
+    expect(page.get_by_text("Your favorites will appear here.")).to_be_visible()
+    more.click()
+    expect(search).to_be_visible()
     search.click()
     heading(page, "Search")
     active(page, "more")
-    expect(more).to_have_accessible_name("More, current destination: Search")
     more.click()
     expect(search).to_have_attribute("aria-current", "page")
+    settings = page.get_by_role("link", name="Settings", exact=True)
     settings.click()
     heading(page, "Settings")
     active(page, "more")
@@ -202,6 +277,8 @@ def verify(page: Page, width: int, height: int) -> None:
     page.go_forward()
     heading(page, "Settings")
     active(page, "more")
+    verify_more_sheets(page, more)
+    verify_settings(page)
 
     full = page.get_by_role("button", name="Full-screen sheet")
     verify_sheet(page, full, "full", "full", width, height)
@@ -237,8 +314,8 @@ def verify(page: Page, width: int, height: int) -> None:
     expect(page.locator(SHEET)).to_have_count(0)
     expect(long).to_be_focused()
 
-    page.get_by_role("link", name="Home", exact=True).click()
-    heading(page, "Home")
+    bar_link(page, "Inbox").click()
+    heading(page, "Inbox")
     page.evaluate("scrollTo(0, document.documentElement.scrollHeight)")
     last = page.locator(".mobile-lab-items li").last.bounding_box()
     chrome = page.locator(".mobile-lab-chrome").bounding_box()
@@ -247,7 +324,7 @@ def verify(page: Page, width: int, height: int) -> None:
     assert page.evaluate("scrollY") > 0
     create = page.get_by_role("button", name="Create")
     verify_sheet(page, create, "partial", "create", width, height)
-    active(page, "home")
+    active(page, "inbox")
     no_overflow(page)
     # Escape during entry; immediately reopen when the first exit completes.
     for _ in range(2):
@@ -267,16 +344,17 @@ def verify(page: Page, width: int, height: int) -> None:
     page.get_by_role("button", name="New note").click()
     expect(page.locator(SHEET)).to_have_count(0)
     expect(create).to_be_focused()
-    active(page, "home")
-    print(f"{width}x{height}: routes, history, overflow, keyboard, long content, interrupted entry and focus passed", flush=True)
+    active(page, "inbox")
+    print(f"{width}x{height}: routes, history, overflow, More sheets, Settings pages, keyboard, long content, interrupted entry and focus passed", flush=True)
+
 
 
 def verify_indicator_motion(page: Page) -> None:
     page.goto(BASE + ROUTE)
-    heading(page, "Home")
-    active(page, "home")
+    heading(page, "Inbox")
+    active(page, "inbox")
     start = page.locator(INDICATOR).bounding_box()
-    target = page.locator('[data-mobile-slot="activity"]').bounding_box()
+    target = page.locator('[data-mobile-slot="my-issues"]').bounding_box()
     assert start and target
     page.evaluate("""() => {
         window.__indicatorFrames = [];
@@ -288,8 +366,8 @@ def verify_indicator_motion(page: Page) -> None:
         }
         requestAnimationFrame(sample);
     }""")
-    page.get_by_role("link", name="Activity", exact=True).click()
-    active(page, "activity")
+    bar_link(page, "My Issues").click()
+    active(page, "my-issues")
     page.wait_for_timeout(450)
     frames = page.evaluate("window.__indicatorFrames")
     assert any(start["x"] + 3 < x < target["x"] - 3 for x in frames), frames
@@ -338,32 +416,46 @@ def verify_reduced(page: Page) -> None:
         page.keyboard.press("Escape")
         expect(sheet).to_have_count(0)
         expect(trigger).to_be_focused()
-    page.get_by_role("link", name="Inbox", exact=True).click()
+    bar_link(page, "Inbox").click()
     active(page, "inbox")
     no_overflow(page)
     print("Reduced motion: sheets have zero CSS duration, indicator settles, focus restored", flush=True)
 
 
+def set_appearance(page: Page, current: str, choice: str) -> None:
+    page.goto(BASE + ROUTE + "/settings")
+    heading(page, "Settings")
+    page.get_by_role("button", name=f"Display: {current}").click()
+    page.get_by_role("menuitemradio", name=choice).click()
+    expect(page.get_by_role("button", name=f"Display: {choice}")).to_be_visible()
+
+
 def verify_appearance(page: Page) -> None:
     """Capture matched light and dark states; the scoped theme must reach portaled overlays."""
     theme = page.locator(".mobile-lab-theme")
-    toggle = page.get_by_role("button", name="Dark appearance")
     more = page.locator('[data-mobile-slot="more"]')
+    sheet = page.locator(SHEET)
     page.goto(BASE + ROUTE)
-    heading(page, "Home")
-    expect(toggle).to_have_attribute("aria-pressed", "false")
+    heading(page, "Inbox")
     assert "dark" not in (theme.get_attribute("class") or "")
     surfaces = {}
     for mode in ["light", "dark"]:
         if mode == "dark":
-            toggle.click()
-            expect(toggle).to_have_attribute("aria-pressed", "true")
+            # Client-side navigation keeps the session-only appearance.
+            set_appearance(page, "Light", "Dark")
             expect(theme).to_have_class("mobile-lab-theme dark")
-        page.get_by_role("link", name="Home", exact=True).click()
-        active(page, "home")
-        evidence(page, f"390x844-{mode}-default")
-        page.get_by_role("link", name="Inbox", exact=True).click()
+        else:
+            page.goto(BASE + ROUTE + "/settings")
+            heading(page, "Settings")
+        evidence(page, f"390x844-{mode}-settings")
+        page.get_by_role("link", name="Customize tabs").click()
+        heading(page, "Customize tabs")
+        evidence(page, f"390x844-{mode}-customize-page")
+        bar_link(page, "Inbox").click()
         active(page, "inbox")
+        evidence(page, f"390x844-{mode}-default")
+        bar_link(page, "Reviews").click()
+        active(page, "reviews")
         evidence(page, f"390x844-{mode}-primary-selected")
         more.click()
         popover = page.locator(".mobile-lab-popover")
@@ -372,20 +464,37 @@ def verify_appearance(page: Page) -> None:
         surfaces[mode] = popover.evaluate("(el) => getComputedStyle(el).backgroundColor")
         page.wait_for_timeout(100)
         evidence(page, f"390x844-{mode}-overflow-open")
-        page.get_by_role("link", name="Search", exact=True).click()
+        page.get_by_label("All destinations").get_by_role("link", name="Favorites", exact=True).click()
         active(page, "more")
         evidence(page, f"390x844-{mode}-overflow-selected")
-        page.get_by_role("button", name="Create").click()
-        sheet = page.locator(SHEET)
+        more.click()
+        page.get_by_role("button", name="Switch workspace, Fieldnotes").click()
         expect(sheet).to_be_visible()
-        assert sheet.evaluate("(el) => !!el.closest('.mobile-lab-theme')")
-        page.wait_for_timeout(450)
-        evidence(page, f"390x844-{mode}-create")
+        page.wait_for_timeout(400)
+        evidence(page, f"390x844-{mode}-workspaces")
         page.keyboard.press("Escape")
         expect(sheet).to_have_count(0)
         more.click()
-        page.get_by_role("link", name="Settings", exact=True).click()
-        heading(page, "Settings")
+        page.get_by_role("button", name="Customize tabs").click()
+        expect(sheet).to_be_visible()
+        page.wait_for_timeout(450)
+        evidence(page, f"390x844-{mode}-customize-sheet")
+        page.keyboard.press("Escape")
+        expect(sheet).to_have_count(0)
+        page.get_by_role("button", name="Create").click()
+        expect(sheet).to_be_visible()
+        assert sheet.evaluate("(el) => !!el.closest('.mobile-lab-theme')")
+        page.wait_for_timeout(400)
+        evidence(page, f"390x844-{mode}-create")
+        page.keyboard.press("Escape")
+        expect(sheet).to_have_count(0)
+        if mode == "light":
+            page.goto(BASE + ROUTE + "/settings")
+            heading(page, "Settings")
+        else:
+            more.click()
+            page.get_by_role("link", name="Settings", exact=True).click()
+            heading(page, "Settings")
         page.get_by_role("button", name="Full-screen sheet").click()
         expect(sheet).to_be_visible()
         page.wait_for_timeout(450)
@@ -393,7 +502,88 @@ def verify_appearance(page: Page) -> None:
         page.keyboard.press("Escape")
         expect(sheet).to_have_count(0)
     assert surfaces["light"] != surfaces["dark"], surfaces
-    print("Appearance: light default, scoped dark reaches overflow and sheets", flush=True)
+    print("Appearance: light default, Display menu dark reaches overflow and sheets", flush=True)
+
+
+
+def bar_ids(page: Page) -> list[str]:
+    return page.locator(".mobile-lab-bar [data-mobile-slot]").evaluate_all(
+        "(els) => els.map((el) => el.dataset.mobileSlot)"
+    )
+
+
+def verify_customization(page: Page) -> None:
+    """One session-only order drives the bar, More and both Customize presentations."""
+    more = page.locator('[data-mobile-slot="more"]')
+    menu = page.get_by_label("All destinations")
+    sheet = page.locator(SHEET)
+    page.goto(BASE + ROUTE)
+    heading(page, "Inbox")
+    bar_link(page, "Reviews").click()
+    heading(page, "Reviews")
+    more.click()
+    page.get_by_role("link", name="Settings", exact=True).click()
+    heading(page, "Settings")
+    page.get_by_role("link", name="Customize tabs").click()
+    heading(page, "Customize tabs")
+    assert bar_ids(page) == ["inbox", "reviews", "my-issues", "more"], bar_ids(page)
+
+    # Keyboard reorder on the grip; focus stays on the moved row's grip.
+    grip = page.locator('[data-customize-row="favorites"] .mobile-lab-grip')
+    grip.focus()
+    page.keyboard.press("ArrowUp")
+    expect(page.locator('[data-customize-row="favorites"] .mobile-lab-grip')).to_be_focused()
+    expect(page.get_by_text("Favorites moved to position 3")).to_be_attached()
+    page.wait_for_function("() => document.querySelectorAll('.mobile-lab-bar [data-mobile-slot]')[2]?.dataset.mobileSlot === 'favorites'")
+
+    # Hide and show; the bar and More update at once, and the toggle keeps focus.
+    page.get_by_role("button", name="Hide Reviews").click()
+    expect(page.get_by_role("button", name="Show Reviews")).to_be_focused()
+    expect(page.locator('[data-hidden-row="reviews"]')).to_have_count(1)
+    assert bar_ids(page) == ["inbox", "favorites", "my-issues", "more"], bar_ids(page)
+    more.click()
+    expect(menu.get_by_role("link", name="Reviews", exact=True)).to_have_count(0)
+    # The More sheet shows the same state as the Settings page.
+    page.get_by_role("button", name="Customize tabs").click()
+    expect(sheet).to_be_visible()
+    expect(sheet.locator('[data-hidden-row="reviews"]')).to_have_count(1)
+    page.wait_for_timeout(450)
+    evidence(page, "390x844-customize-sheet-edited")
+    page.keyboard.press("Escape")
+    expect(sheet).to_have_count(0)
+
+    # Pointer drag by the grip: move Search to the top.
+    source = page.locator('[data-customize-row="search"] .mobile-lab-grip').bounding_box()
+    target = page.locator('[data-customize-row="inbox"]').bounding_box()
+    assert source and target
+    page.mouse.move(source["x"] + source["width"] / 2, source["y"] + source["height"] / 2)
+    page.mouse.down()
+    steps = 24
+    for step in range(1, steps + 1):
+        y = source["y"] + source["height"] / 2 + (target["y"] - 10 - source["y"] - source["height"] / 2) * step / steps
+        page.mouse.move(source["x"] + source["width"] / 2, y)
+        page.wait_for_timeout(16)
+    page.mouse.up()
+    page.wait_for_function("() => document.querySelector('[data-customize-row]')?.dataset.customizeRow === 'search'")
+    page.wait_for_function("() => document.querySelector('.mobile-lab-bar [data-mobile-slot]')?.dataset.mobileSlot === 'search'")
+    page.wait_for_timeout(500)
+    evidence(page, "390x844-customize-page-edited")
+
+    # A hidden destination reached through history keeps More selected.
+    page.go_back()
+    heading(page, "Settings")
+    page.go_back()
+    heading(page, "Reviews")
+    active(page, "more")
+    expect(more).to_have_accessible_name("More, current destination: Reviews")
+
+    more.click()
+    page.get_by_role("link", name="Settings", exact=True).click()
+    page.get_by_role("link", name="Customize tabs").click()
+    page.get_by_role("button", name="Reset navigation").click()
+    expect(page.get_by_text("No hidden items")).to_be_visible()
+    assert bar_ids(page) == ["inbox", "reviews", "my-issues", "more"], bar_ids(page)
+    print("Customization: keyboard and pointer reorder, hide/show, shared sheet and page state, reset passed", flush=True)
 
 
 def main() -> None:
@@ -416,6 +606,10 @@ def main() -> None:
         page = browser.new_page(viewport={"width": 390, "height": 844})
         page.on("pageerror", lambda error: errors.append(str(error)))
         verify_appearance(page)
+        page.close()
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        verify_customization(page)
         page.close()
         page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
         page.on("pageerror", lambda error: errors.append(str(error)))
