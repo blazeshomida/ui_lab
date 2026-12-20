@@ -339,6 +339,9 @@ def verify_more_motion(page: Page, more: Locator, width: int, height: int) -> No
     assert any(f["trackScale"] < 0.9 and f["trackFilter"] != "blur(0px)" and f["trackOpacity"] > 0.05 for f in frames), frames
     peak = max(f["height"] for f in frames)
     assert peak > frames[-1]["height"] + 2, (peak, frames[-1])
+    # More keeps its gentler spring: about 7% of its growth past the open height.
+    more_overshoot = (peak - frames[-1]["height"]) / (frames[-1]["height"] - frames[0]["height"])
+    assert 0.04 <= more_overshoot <= 0.09, more_overshoot
     middle = [f for f in frames if 0.05 < f["first"] < 0.95]
     assert middle and any(f["first"] > f["last"] + 0.05 for f in middle), frames
     assert frames[-1]["first"] == 1 and frames[-1]["last"] == 1, frames[-1]
@@ -592,6 +595,9 @@ def verify_morph(page: Page, trigger: Locator, selector: str, corner: str, sourc
     peak_w = max(f["width"] for f in frames)
     peak_h = max(f["height"] for f in frames)
     assert peak_w > last["width"] + 2 and peak_h > last["height"] + 2, (peak_w, peak_h, last)
+    # The small menus are springier than More (about 7%): at least 10% of their growth past the open size.
+    overshoot = (peak_h - last["height"]) / (last["height"] - first["height"])
+    assert overshoot >= 0.10, (overshoot, peak_h, last, first)
     # Anchored at the source's corner throughout.
     assert all(abs(f["right"] - (origin["x"] + origin["width"])) <= 2 for f in frames), frames
     edge = "bottom" if corner == "bottom-end" else "top"
@@ -775,6 +781,56 @@ def verify_sheet_gestures(page: Page) -> None:
     expect(sheet).to_have_count(0)
     expect(more).to_be_focused()
     print("Sheet gestures: spring-back, rubber-band past the top, drag and flick to dismiss, Customize half-height snap with scrolling and grip reorder, focus return passed", flush=True)
+
+
+BACKDROP_CHECK = """(sel) => {
+    const el = document.querySelector(sel);
+    const own = getComputedStyle(el);
+    const blockers = [];
+    for (let a = el.parentElement; a && !a.classList.contains('mobile-lab-theme'); a = a.parentElement) {
+        const s = getComputedStyle(a);
+        if (s.filter !== 'none') blockers.push(a.className + ' filter ' + s.filter);
+        if (parseFloat(s.opacity) < 1) blockers.push(a.className + ' opacity ' + s.opacity);
+        if (/filter|opacity/.test(s.willChange)) blockers.push(a.className + ' will-change ' + s.willChange);
+        if (s.clipPath !== 'none') blockers.push(a.className + ' clip-path');
+        if (s.mixBlendMode !== 'normal') blockers.push(a.className + ' blend');
+    }
+    return { backdrop: own.backdropFilter, filter: own.filter, blockers };
+}"""
+
+
+def assert_glass(page: Page, selector: str, state: str) -> None:
+    """The glass frosts the page behind it: it has its backdrop blur, and nothing above it
+    (a filter, a fade or a clip on an ancestor) turns that ancestor into an empty backdrop."""
+    result = page.evaluate(BACKDROP_CHECK, selector)
+    assert result["backdrop"] == "blur(24px)" and result["filter"] == "none" and not result["blockers"], (selector, state, result)
+
+
+def verify_backdrop(page: Page) -> None:
+    page.goto(BASE + ROUTE)
+    heading(page, "Inbox")
+    page.wait_for_timeout(300)
+    assert_glass(page, ".mobile-lab-bar", "at rest")
+    assert_glass(page, ".mobile-lab-top-actions", "at rest")
+    more = page.locator('[data-mobile-slot="more"]')
+    more.click()
+    settle_bar(page)
+    assert_glass(page, ".mobile-lab-bar", "More open")
+    page.keyboard.press("Escape")
+    settle_bar(page)
+    assert_glass(page, ".mobile-lab-bar", "after More")
+    page.get_by_role("button", name="Create").click()
+    page.wait_for_timeout(700)
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(600)
+    assert_glass(page, ".mobile-lab-bar", "after Create")
+    page.get_by_role("button", name="Filter").click()
+    page.wait_for_timeout(700)
+    assert_glass(page, ".mobile-lab-bar", "top menu open")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(600)
+    assert_glass(page, ".mobile-lab-top-actions", "after the top menu")
+    print("Glass: the bar, the More menu and the top capsule keep their backdrop blur at rest, open and after each menu", flush=True)
 
 
 def verify_indicator_motion(page: Page) -> None:
@@ -1288,6 +1344,10 @@ def main() -> None:
         page = browser.new_page(viewport={"width": 390, "height": 844})
         page.on("pageerror", lambda error: errors.append(str(error)))
         verify_sheet_gestures(page)
+        page.close()
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        verify_backdrop(page)
         page.close()
         page = browser.new_page(viewport={"width": 390, "height": 844})
         page.on("pageerror", lambda error: errors.append(str(error)))
