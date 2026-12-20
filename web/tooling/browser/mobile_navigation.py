@@ -888,6 +888,42 @@ def touch_drag(page: Page, start: tuple[float, float], end: tuple[float, float],
     client.detach()
 
 
+INDICATOR_SIZE_SAMPLER = """() => {
+    window.__sizeFrames = [];
+    const started = performance.now();
+    function sample(now) {
+        for (const el of document.querySelectorAll('[data-mobile-indicator], [data-mobile-scrub-indicator]')) {
+            const slot = document.querySelector('.mobile-lab-track [data-mobile-slot]').getBoundingClientRect();
+            const r = el.getBoundingClientRect();
+            window.__sizeFrames.push({ t: Math.round(now - started), scrub: el.hasAttribute('data-mobile-scrub-indicator'), width: r.width, height: r.height, slotWidth: slot.width, slotHeight: slot.height });
+        }
+        if (now - started < 1400) requestAnimationFrame(sample);
+    }
+    requestAnimationFrame(sample);
+}"""
+
+
+def verify_scrub_sizes(page: Page) -> None:
+    """Diagonal, steep and vertical drags never change the highlight's size: every frame of
+    the slot indicator and the scrub indicator matches a slot's width and height."""
+    page.goto(BASE + ROUTE)
+    heading(page, "Inbox")
+    x, y = slot_centre(page, "inbox")
+    for name, (dx, dy) in {"shallow diagonal": (90, -40), "steep diagonal": (35, -80), "vertical": (4, -140), "downward diagonal": (80, 45)}.items():
+        page.evaluate(INDICATOR_SIZE_SAMPLER)
+        touch_drag(page, (x, y), (x + dx, y + dy), steps=10)
+        page.wait_for_timeout(1500)
+        frames = page.evaluate("window.__sizeFrames")
+        assert frames, name
+        bad = [f for f in frames if abs(f["width"] - f["slotWidth"]) > 1 or abs(f["height"] - f["slotHeight"]) > 1]
+        assert not bad, (name, bad[:4])
+        # A drag that moves more up or down than sideways never starts a scrub.
+        if abs(dy) * 1.5 > abs(dx):
+            assert not any(f["scrub"] for f in frames), (name, "scrubbed")
+        page.goto(BASE + ROUTE)
+        heading(page, "Inbox")
+
+
 def verify_bar_scrub(page: Page) -> None:
     """Press and slide across the bar: the indicator follows the finger, release selects."""
     page.goto(BASE + ROUTE)
@@ -910,10 +946,10 @@ def verify_bar_scrub(page: Page) -> None:
     assert min(centres) < start[0] - track_left + 12, centres
     assert any(abs(c - (slot_centre(page, slots[1])[0] - track_left)) < 20 for c in centres), centres
     assert abs(centres[-1] - (end[0] - track_left)) < 2, (centres[-1], end[0] - track_left)
-    # It stays a pill on every frame: fully rounded ends, and it widens with speed rather than scaling.
+    # It stays a pill of its slot's size on every frame: fully rounded ends, no stretching.
     assert all(frame["radius"] >= frame["height"] / 2 for frame in frames), [f for f in frames if f["radius"] < f["height"] / 2][:3]
     slot_width = page.locator('[data-mobile-slot="inbox"]').bounding_box()["width"]
-    assert max(frame["width"] for frame in frames) > slot_width + 2, (slot_width, [f["width"] for f in frames])
+    assert all(abs(frame["width"] - slot_width) <= 1 for frame in frames), (slot_width, [f["width"] for f in frames])
     # The release didn't also click the tab under it a second time, and focus stays put.
     assert page.url.endswith(page.locator(f'[data-mobile-slot="{target}"]').get_attribute("href") or ""), page.url
     # Releasing on More opens it; the indicator stays on the route's slot.
@@ -929,11 +965,12 @@ def verify_bar_scrub(page: Page) -> None:
     page.wait_for_timeout(300)
     active(page, target)
     expect(page.locator('.mobile-lab-bar[data-expanded="true"]')).to_have_count(0)
+    verify_scrub_sizes(page)
     # A plain tap still selects.
     page.tap('[data-mobile-slot="inbox"]')
     active(page, "inbox")
     evidence(page, "390x844-scrub-landed")
-    print(f"Scrub: a touch slide from Inbox to {target} followed the finger and selected it, a slide onto More opened the menu, a vertical swipe and a tap behaved as before", flush=True)
+    print(f"Scrub: a touch slide from Inbox to {target} followed the finger at the slot's size and selected it, a slide onto More opened the menu, diagonal and vertical drags kept the highlight's size and didn't scrub when mostly vertical, and a tap behaved as before", flush=True)
 
 
 SCALE_SAMPLER = """(selector) => {
