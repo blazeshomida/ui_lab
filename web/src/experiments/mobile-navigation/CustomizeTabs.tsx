@@ -6,6 +6,8 @@ import { Eye, EyeOff, GripVertical } from "lucide-react";
 import { motion, MotionConfig, Reorder, useDragControls } from "motion/react";
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+
 import { useNavigationPreferences } from "./experiment-context";
 import {
   barSize,
@@ -116,11 +118,27 @@ function CustomizeRow({
  * The label between the pinned rows and the rest of the same list. It is not
  * a reorder item, so it stays after the third row while rows move past it.
  */
-function OtherLabel({ empty }: { empty: boolean }) {
+function OtherLabel() {
   return (
     <motion.li layout="position" className="mobile-lab-list-break" data-list-break="other">
       <span>Other</span>
-      {empty ? <span className="mobile-lab-row-detail">No other destinations</span> : null}
+    </motion.li>
+  );
+}
+
+/**
+ * An empty section inside the list. Rows dragged onto it cross into that
+ * section, because it sits on the far side of the label they pass.
+ */
+function EmptySection({ section, title, hint }: { section: string; title: string; hint: string }) {
+  return (
+    <motion.li layout="position" className="mobile-lab-empty-item" data-empty-section={section}>
+      <Empty className="mobile-lab-empty-section">
+        <EmptyHeader className="gap-0.5">
+          <EmptyTitle>{title}</EmptyTitle>
+          <EmptyDescription>{hint}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     </motion.li>
   );
 }
@@ -129,7 +147,7 @@ function OtherLabel({ empty }: { empty: boolean }) {
  * The Hidden label is a reorder item that cannot be picked up: rows dragged
  * past it swap sides, which hides or shows them in one gesture.
  */
-function HiddenLabel({ empty }: { empty: boolean }) {
+function HiddenLabel() {
   return (
     <Reorder.Item
       value={hiddenMarker}
@@ -139,7 +157,6 @@ function HiddenLabel({ empty }: { empty: boolean }) {
       data-list-break="hidden"
     >
       <span>Hidden</span>
-      {empty ? <span className="mobile-lab-row-detail">No hidden items</span> : null}
     </Reorder.Item>
   );
 }
@@ -172,6 +189,8 @@ export function DestinationOrderList() {
   const hideAllowed = canHide(preferences);
   const list = draft ?? toList(preferences);
   const markerAt = list.indexOf(hiddenMarker);
+  // Empty sections follow the committed lists, so they stay put (and stay a
+  // drop target) while a drag reorders the draft.
   const pinnedLabelId = useId();
 
   useEffect(() => {
@@ -241,7 +260,25 @@ export function DestinationOrderList() {
       >
         {list.map((entry, index) => {
           if (entry === hiddenMarker) {
-            return <HiddenLabel key={entry} empty={index === list.length - 1} />;
+            return (
+              <Fragment key={entry}>
+                {preferences.visible.length === barSize ? (
+                  <EmptySection
+                    section="other"
+                    title="No other destinations"
+                    hint="Drag a hidden row here to show it in More."
+                  />
+                ) : null}
+                <HiddenLabel />
+                {preferences.hidden.length === 0 ? (
+                  <EmptySection
+                    section="hidden"
+                    title="No hidden items"
+                    hint="Drag a row here to hide it."
+                  />
+                ) : null}
+              </Fragment>
+            );
           }
           const hidden = index > markerAt;
           return (
@@ -256,9 +293,7 @@ export function DestinationOrderList() {
                 onDragEnd={commitDrag}
                 register={register}
               />
-              {index === barSize - 1 && !hidden ? (
-                <OtherLabel empty={markerAt === barSize} />
-              ) : null}
+              {index === barSize - 1 && !hidden ? <OtherLabel /> : null}
             </Fragment>
           );
         })}

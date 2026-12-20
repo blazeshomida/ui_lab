@@ -792,9 +792,26 @@ def verify_customization(page: Page) -> None:
     assert visible_order(page) == ["inbox", "reviews", "my-issues"], visible_order(page)
     expect(page.locator('[data-floor-blocked="true"]')).to_have_text("The tab bar always shows 3, so keep at least 3 visible.")
     assert bar_ids(page) == ["inbox", "reviews", "my-issues", "more"], bar_ids(page)
+    # Empty sections are dashed shadcn Empty blocks that also take drops.
+    other_empty = page.locator('[data-empty-section="other"] [data-slot="empty"]')
+    expect(other_empty).to_be_visible()
+    assert other_empty.evaluate("(el) => getComputedStyle(el).borderTopStyle") == "dashed"
+    evidence(page, "390x844-customize-empty-other")
+    drag_grip(page, "favorites", '[data-empty-section="other"]', 0)
+    assert visible_order(page) == ["inbox", "reviews", "my-issues", "favorites"], visible_order(page)
+    expect(page.locator('[data-empty-section="other"]')).to_have_count(0)
     page.get_by_role("button", name="Reset tabs").click()
     expect(page.get_by_text("No hidden items")).to_be_visible()
-    print("Customization: always three bar tabs from one ordered list (Pinned is the top three), keyboard and pointer moves across Other, hidden section with a three-visible floor, drag and arrow keys in and out of Hidden, shared sheet and page state, reset passed", flush=True)
+    assert page.locator('[data-empty-section="hidden"] [data-slot="empty"]').evaluate("(el) => getComputedStyle(el).borderTopStyle") == "dashed"
+    # Grouped rows use inset separators, not a border on each row's rounded top.
+    separators = page.evaluate(
+        """() => [...document.querySelectorAll('.mobile-lab-row')].filter((row) => row.previousElementSibling?.classList.contains('mobile-lab-row')).map((row) => ({
+            border: getComputedStyle(row).borderTopWidth,
+            line: getComputedStyle(row, '::before').height,
+        }))"""
+    )
+    assert separators and all(s["border"] == "0px" and s["line"] == "1px" for s in separators), separators
+    print("Customization: always three bar tabs from one ordered list (Pinned is the top three), keyboard and pointer moves across Other, hidden section with a three-visible floor, drag and arrow keys in and out of Hidden, dashed Empty sections that take drops, inset row separators, shared sheet and page state, reset passed", flush=True)
 
 
 def main() -> None:
