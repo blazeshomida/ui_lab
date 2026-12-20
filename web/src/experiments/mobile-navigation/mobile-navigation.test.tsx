@@ -13,6 +13,7 @@ import {
   moveWithinSection,
   reorderSection,
   slotFor,
+  toggleHidden,
   togglePinned,
 } from "./navigation-preferences";
 
@@ -99,12 +100,31 @@ describe("mobile navigation contracts", () => {
     ]);
   });
 
+  it("leaves hidden destinations out of the bar and More", () => {
+    let preferences = toggleHidden(defaultPreferences, "drafts");
+    preferences = toggleHidden(preferences, "reviews");
+    expect(preferences.hidden).toEqual(["drafts", "reviews"]);
+    expect(ids(barDestinations(preferences))).toEqual(["inbox", "my-issues"]);
+    expect(ids(menuDestinations(preferences))).not.toContain("drafts");
+    expect(ids(menuDestinations(preferences))).not.toContain("reviews");
+    // A hidden destination reached by link or history still selects More.
+    const drafts = destinations.find(({ id }) => id === "drafts");
+    expect(slotFor(drafts, preferences)).toBe("more");
+    // Showing returns it to the end of Other; pinning takes it straight to the bar.
+    preferences = toggleHidden(preferences, "drafts");
+    expect(preferences.others.at(-1)).toBe("drafts");
+    preferences = togglePinned(preferences, "reviews");
+    expect(preferences.hidden).toEqual([]);
+    expect(ids(barDestinations(preferences))).toEqual(["inbox", "my-issues", "reviews"]);
+  });
+
   it("keeps one pinned tab and only accepts permutations", () => {
     let preferences = defaultPreferences;
     for (const id of ["inbox", "reviews", "my-issues"] as const) {
       preferences = togglePinned(preferences, id);
     }
     expect(preferences.pinned).toEqual(["my-issues"]);
+    expect(toggleHidden(preferences, "my-issues")).toBe(preferences);
     const others = preferences.others.toReversed();
     expect(reorderSection(preferences, "others", others).others).toEqual(others);
     expect(reorderSection(preferences, "others", others.slice(1))).toBe(preferences);

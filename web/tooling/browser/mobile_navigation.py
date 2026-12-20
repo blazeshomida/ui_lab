@@ -590,6 +590,21 @@ def verify_customization(page: Page) -> None:
     evidence(page, "390x844-customize-page-edited")
     assert bar_ids(page) == ["inbox", "my-issues", "favorites", "more"], bar_ids(page)
 
+    # Hidden destinations leave the bar and More; showing returns them to Other.
+    page.get_by_role("button", name="Hide Drafts").click()
+    expect(page.get_by_role("button", name="Show Drafts")).to_be_focused()
+    expect(page.locator('[data-customize-row="drafts"][data-section="hidden"]')).to_have_count(1)
+    page.get_by_role("button", name="Hide My Issues").click()
+    assert bar_ids(page) == ["inbox", "favorites", "more"], bar_ids(page)
+    more.click()
+    expect(menu.get_by_role("link")).to_have_count(7)
+    expect(menu.get_by_role("link", name="Drafts", exact=True)).to_have_count(0)
+    expect(page.get_by_role("button", name="Customize tabs")).to_be_visible()
+    page.keyboard.press("Escape")
+    evidence(page, "390x844-customize-hidden")
+    page.get_by_role("button", name="Show My Issues").click()
+    expect(page.locator('[data-customize-row="my-issues"][data-section="others"]')).to_have_count(1)
+
     # An unpinned destination reached through history keeps More selected.
     page.go_back()
     heading(page, "Settings")
@@ -603,8 +618,9 @@ def verify_customization(page: Page) -> None:
     page.get_by_role("link", name="Customize tabs").click()
     page.get_by_role("button", name="Reset tabs").click()
     expect(page.locator("[data-pinned-count]")).to_have_text("3 of 3")
+    expect(page.get_by_text("No hidden items")).to_be_visible()
     assert bar_ids(page) == ["inbox", "reviews", "my-issues", "more"], bar_ids(page)
-    print("Customization: pinned tabs (max three), keyboard and pointer reorder, shared sheet and page state, reset passed", flush=True)
+    print("Customization: pinned tabs (max three), hidden section, keyboard and pointer reorder, shared sheet and page state, reset passed", flush=True)
 
 
 
