@@ -1,77 +1,117 @@
 import type { LucideIcon } from "lucide-react";
 
-import { Activity, House, Inbox, Search, Settings } from "lucide-react";
+import {
+  Building,
+  FilePenLine,
+  Focus,
+  GitPullRequest,
+  Inbox,
+  Search,
+  Settings,
+  SquareUser,
+  Star,
+} from "lucide-react";
 
-const basePath = "/experiments/mobile-navigation";
+export const basePath = "/experiments/mobile-navigation";
 
 interface Destination {
   id: string;
   label: string;
   to: string;
   routeId: string;
-  slot: "primary" | "overflow";
   icon: LucideIcon;
+  /** Shown on destinations that have no mock content yet. */
+  empty?: string;
 }
 
+// The default order. The first three visible destinations are bar tabs; More
+// lists every visible destination (see navigation-preferences.ts).
 export const destinations = [
+  { id: "inbox", label: "Inbox", to: basePath, routeId: `${basePath}/`, icon: Inbox },
   {
-    id: "home",
-    label: "Home",
-    to: basePath,
-    routeId: `${basePath}/`,
-    slot: "primary",
-    icon: House,
+    id: "reviews",
+    label: "Reviews",
+    to: `${basePath}/reviews`,
+    routeId: `${basePath}/reviews`,
+    icon: GitPullRequest,
   },
   {
-    id: "inbox",
-    label: "Inbox",
-    to: `${basePath}/inbox`,
-    routeId: `${basePath}/inbox`,
-    slot: "primary",
-    icon: Inbox,
+    id: "my-issues",
+    label: "My Issues",
+    to: `${basePath}/my-issues`,
+    routeId: `${basePath}/my-issues`,
+    icon: Focus,
   },
   {
-    id: "activity",
-    label: "Activity",
-    to: `${basePath}/activity`,
-    routeId: `${basePath}/activity`,
-    slot: "primary",
-    icon: Activity,
+    id: "favorites",
+    label: "Favorites",
+    to: `${basePath}/favorites`,
+    routeId: `${basePath}/favorites`,
+    icon: Star,
+    empty: "Your favorites will appear here.",
   },
   {
-    id: "search",
-    label: "Search",
-    to: `${basePath}/search`,
-    routeId: `${basePath}/search`,
-    slot: "overflow",
-    icon: Search,
+    id: "drafts",
+    label: "Drafts",
+    to: `${basePath}/drafts`,
+    routeId: `${basePath}/drafts`,
+    icon: FilePenLine,
+    empty: "Your drafts will appear here.",
+  },
+  {
+    id: "workspace",
+    label: "Workspace",
+    to: `${basePath}/workspace`,
+    routeId: `${basePath}/workspace`,
+    icon: Building,
+    empty: "Workspace views will appear here.",
+  },
+  {
+    id: "teams",
+    label: "Teams",
+    to: `${basePath}/teams`,
+    routeId: `${basePath}/teams`,
+    icon: SquareUser,
+    empty: "Your teams will appear here.",
   },
   {
     id: "settings",
     label: "Settings",
     to: `${basePath}/settings`,
     routeId: `${basePath}/settings`,
-    slot: "overflow",
     icon: Settings,
+  },
+  {
+    id: "search",
+    label: "Search",
+    to: `${basePath}/search`,
+    routeId: `${basePath}/search`,
+    icon: Search,
   },
 ] as const satisfies readonly Destination[];
 
-export type DestinationId = (typeof destinations)[number]["id"];
-export type ActiveSlot = Extract<(typeof destinations)[number], { slot: "primary" }>["id"] | "more";
+export type MobileDestination = (typeof destinations)[number];
+export type DestinationId = MobileDestination["id"];
+
+export type ActiveSlot = DestinationId | "more";
+
+/** Pushed pages that belong to a destination, keeping its slot selected. */
+const nestedPages = {
+  [`${basePath}/settings/tabs`]: { parent: "settings", title: "Customize tabs" },
+  [`${basePath}/settings/notifications`]: { parent: "settings", title: "Notifications" },
+} as const satisfies Record<string, { parent: DestinationId; title: string }>;
+
+function isNestedRoute(routeId: string): routeId is keyof typeof nestedPages {
+  return Object.hasOwn(nestedPages, routeId);
+}
+
+export function nestedPageForRoute(routeId: string | undefined) {
+  return routeId !== undefined && isNestedRoute(routeId) ? nestedPages[routeId] : undefined;
+}
 
 export function destinationForRoute(routeId: string | undefined) {
-  return destinations.find((destination) => destination.routeId === routeId);
+  const parent = nestedPageForRoute(routeId)?.parent;
+  return destinations.find((destination) =>
+    parent ? destination.id === parent : destination.routeId === routeId,
+  );
 }
-
-export function slotForDestination(
-  destination: (typeof destinations)[number] | undefined,
-): ActiveSlot | undefined {
-  return destination?.slot === "overflow" ? "more" : destination?.id;
-}
-
-export const primaryDestinations = destinations.filter(
-  (destination) => destination.slot === "primary",
-);
-export const overflowDestinations = destinations.filter(
-  (destination) => destination.slot === "overflow",
-);

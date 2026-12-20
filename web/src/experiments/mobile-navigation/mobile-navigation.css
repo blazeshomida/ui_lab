@@ -56,6 +56,32 @@
   letter-spacing: -0.03em;
 }
 
+.mobile-lab-toolbar-nested {
+  justify-content: flex-start;
+}
+
+.mobile-lab-toolbar-nested h1 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.mobile-lab-back {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.mobile-lab-back svg {
+  width: 22px;
+  height: 22px;
+}
+
 .mobile-lab-icon-button.mobile-lab-icon-button {
   width: 44px;
   height: 44px;
@@ -137,12 +163,165 @@
   color: var(--muted-foreground);
 }
 
-button.mobile-lab-row {
+button.mobile-lab-row,
+a.mobile-lab-row {
   cursor: pointer;
 }
 
-button.mobile-lab-row:hover {
+button.mobile-lab-row:not(:disabled):hover,
+a.mobile-lab-row:hover {
   background: color-mix(in oklch, var(--foreground) 5%, transparent);
+}
+
+button.mobile-lab-row:disabled {
+  cursor: default;
+}
+
+.mobile-lab-row-tall {
+  min-height: 64px;
+}
+
+.mobile-lab-row-muted,
+.mobile-lab-row-detail,
+.mobile-lab-row-value {
+  color: var(--muted-foreground);
+}
+
+.mobile-lab-row-text {
+  display: grid;
+  gap: 2px;
+}
+
+.mobile-lab-row-detail {
+  font-size: 13px;
+}
+
+.mobile-lab-row > .mobile-lab-row-detail,
+.mobile-lab-row > .mobile-lab-row-value {
+  flex: none;
+}
+
+.mobile-lab-row-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mobile-lab-row-destructive {
+  color: var(--destructive);
+}
+
+.mobile-lab-avatar {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 8px;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.mobile-lab-row > .mobile-lab-avatar {
+  flex: none;
+}
+
+.mobile-lab-row-tall .mobile-lab-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  font-size: 17px;
+}
+
+.mobile-lab-settings {
+  display: grid;
+  gap: 16px;
+  padding-top: 16px;
+}
+
+.mobile-lab-settings .mobile-lab-section-label {
+  margin: 8px 12px -6px;
+}
+
+.mobile-lab-empty {
+  padding: 24px 12px;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+
+.mobile-lab-empty-group {
+  padding: 24px;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+
+.mobile-lab-row-action {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.mobile-lab-row-action:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--foreground) 6%, transparent);
+}
+
+.mobile-lab-row-action:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.mobile-lab-row-action:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.mobile-lab-row-action svg {
+  width: 19px;
+  height: 19px;
+}
+
+.mobile-lab-grip {
+  touch-action: none;
+  cursor: grab;
+}
+
+/* Reorder items are positioned by Motion; give the dragged row a surface. */
+li[data-customize-row] {
+  position: relative;
+  background: var(--muted);
+}
+
+.mobile-lab-reset {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 16px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.mobile-lab-reset:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.mobile-lab-footer {
+  padding: 16px 0 8px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  text-align: center;
 }
 
 /* Floating navigation: a translucent pill and a matching circular action. */
@@ -207,8 +386,28 @@ button.mobile-lab-row:hover {
   background: transparent;
 }
 
-.mobile-lab-slot > svg {
+.mobile-lab-bar .mobile-lab-slot svg {
   flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+.mobile-lab-bar .mobile-lab-slot .mobile-lab-slot-chevrons {
+  width: 12px;
+  height: 12px;
+}
+
+/* The fourth slot shows the current overflow destination with a small chevron. */
+.mobile-lab-slot-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  /* Offset the trailing chevron so the destination icon stays centered. */
+  margin-left: 14px;
+}
+
+.mobile-lab-slot-chevrons {
+  color: var(--muted-foreground);
 }
 
 .mobile-lab-slot > span:not([data-mobile-indicator]) {
@@ -264,7 +463,7 @@ button.mobile-lab-row:hover {
 .mobile-lab-popover {
   width: 270px;
   max-width: var(--available-width);
-  max-height: min(65dvh, 440px);
+  max-height: min(var(--available-height, 65dvh), 520px);
   overflow-y: auto;
   padding: 6px;
   border: 1px solid var(--border);
@@ -279,14 +478,62 @@ button.mobile-lab-row:hover {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 36px;
-  padding: 4px 6px 4px 12px;
+  margin: 0 0 6px;
+  padding: 0 0 6px;
+  border-bottom: 1px solid var(--border);
 }
 
-.mobile-lab-popover-title {
+.mobile-lab-workspace-button,
+.mobile-lab-popover-icon {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.mobile-lab-workspace-button {
+  gap: 6px;
+  padding: 0 12px;
+  font-size: 15px;
+  font-weight: 550;
+}
+
+.mobile-lab-workspace-button svg {
   color: var(--muted-foreground);
-  font-size: 13px;
-  font-weight: 450;
+}
+
+.mobile-lab-popover-icon {
+  justify-content: center;
+  width: 44px;
+}
+
+.mobile-lab-workspace-button:hover,
+.mobile-lab-popover-icon:hover {
+  background: var(--accent);
+}
+
+.mobile-lab-workspace-button:focus-visible,
+.mobile-lab-popover-icon:focus-visible,
+.mobile-lab-back:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.mobile-lab-menu {
+  width: 200px;
+}
+
+.mobile-lab-menu .mobile-lab-menu-link {
+  cursor: default;
+  outline: none;
+}
+
+.mobile-lab-menu .mobile-lab-menu-link[data-highlighted] {
+  background: var(--accent);
 }
 
 .mobile-lab-menu-link {

@@ -1,42 +1,76 @@
-import { Link, Outlet, useMatches } from "@tanstack/react-router";
-import { ArrowUpLeft, SunMoon } from "lucide-react";
-import { useRef, useState } from "react";
+import type { Appearance } from "./experiment-context";
 
-import { Button } from "@/components/ui/button";
+import { Link, Outlet, useMatches } from "@tanstack/react-router";
+import { ArrowUpLeft, ChevronLeft } from "lucide-react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { BottomNavigation } from "./BottomNavigation";
-import { destinationForRoute } from "./destinations";
-import { PortalContainerContext } from "./portal-container";
+import { basePath, destinationForRoute, nestedPageForRoute } from "./destinations";
+import { ExperimentContext } from "./experiment-context";
+import { defaultPreferences } from "./navigation-preferences";
 import "./mobile-navigation.css";
+
+const darkQuery = "(prefers-color-scheme: dark)";
+
+function subscribeToColorScheme(onChange: () => void) {
+  const query = window.matchMedia(darkQuery);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function usePrefersDark() {
+  return useSyncExternalStore(
+    subscribeToColorScheme,
+    () => window.matchMedia(darkQuery).matches,
+    () => false,
+  );
+}
 
 export function MobileNavigation() {
   const routeId = useMatches({ select: (matches) => matches.at(-1)?.routeId });
   const destination = destinationForRoute(routeId);
-  // Session-only appearance scoped to this experiment; the lab theme stays light.
-  const [dark, setDark] = useState(false);
+  const nestedPage = nestedPageForRoute(routeId);
+  // Session-only appearance scoped to this experiment; light by default.
+  const [appearance, setAppearance] = useState<Appearance>("light");
+  const prefersDark = usePrefersDark();
+  const dark = appearance === "dark" || (appearance === "system" && prefersDark);
   const portalContainer = useRef<HTMLDivElement>(null);
+  const [preferences, setPreferences] = useState(defaultPreferences);
+  const context = useMemo(
+    () => ({
+      appearance,
+      setAppearance,
+      portalContainer,
+      preferences,
+      updatePreferences: setPreferences,
+    }),
+    [appearance, preferences],
+  );
 
   return (
     <div className={dark ? "mobile-lab-theme dark" : "mobile-lab-theme"}>
-      <PortalContainerContext value={portalContainer}>
+      <ExperimentContext value={context}>
         <div className="mobile-lab">
           <header className="mobile-lab-header">
             <Link to="/" className="mobile-lab-home-link">
               <ArrowUpLeft aria-hidden="true" size={15} /> UI Lab
             </Link>
-            <div className="mobile-lab-toolbar">
-              <h1>{destination?.label}</h1>
-              <Button
-                variant="ghost"
-                size="icon-lg"
-                className="mobile-lab-icon-button"
-                aria-label="Dark appearance"
-                aria-pressed={dark}
-                onClick={() => setDark((value) => !value)}
-              >
-                <SunMoon aria-hidden="true" />
-              </Button>
-            </div>
+            {nestedPage ? (
+              <div className="mobile-lab-toolbar mobile-lab-toolbar-nested">
+                <Link
+                  to={`${basePath}/settings`}
+                  className="mobile-lab-back"
+                  aria-label="Back to Settings"
+                >
+                  <ChevronLeft aria-hidden="true" />
+                </Link>
+                <h1>{nestedPage.title}</h1>
+              </div>
+            ) : (
+              <div className="mobile-lab-toolbar">
+                <h1>{destination?.label}</h1>
+              </div>
+            )}
           </header>
           <main className="mobile-lab-main">
             <Outlet />
@@ -44,7 +78,7 @@ export function MobileNavigation() {
           <BottomNavigation destination={destination} />
         </div>
         <div ref={portalContainer} />
-      </PortalContainerContext>
+      </ExperimentContext>
     </div>
   );
 }
