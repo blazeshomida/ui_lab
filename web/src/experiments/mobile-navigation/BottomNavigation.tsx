@@ -252,7 +252,7 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
                   aria-hidden="true"
                   className="mobile-lab-indicator mobile-lab-scrub-indicator"
                   data-mobile-scrub-indicator=""
-                  style={{ x: scrub.x, scaleX: scrub.scaleX, width: scrub.width }}
+                  style={{ x: scrub.left, width: scrub.width, borderRadius: 999 }}
                 />
               ) : null}
             </motion.nav>

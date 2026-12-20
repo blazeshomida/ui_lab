@@ -31,9 +31,9 @@ export interface BarScrub {
   active: boolean;
   /** The slot under the finger while scrubbing. */
   over: string | null;
-  x: MotionValue<number>;
-  width: number;
-  scaleX: MotionValue<number>;
+  /** The indicator's left edge and width, widened with speed about its centre. */
+  left: MotionValue<number>;
+  width: MotionValue<number>;
   handlers: {
     onPointerDown: (event: PointerEvent<HTMLElement>) => void;
     onPointerMove: (event: PointerEvent<HTMLElement>) => void;
@@ -60,10 +60,13 @@ export function useBarScrub({ track, enabled, activeSlot, onSelect }: BarScrubOp
   const reduceMotion = useReducedMotion();
   const [active, setActive] = useState(false);
   const [over, setOver] = useState<string | null>(null);
-  const [width, setWidth] = useState(0);
   const x = useMotionValue(0);
+  const slotWidthValue = useMotionValue(0);
   const velocity = useVelocity(x);
-  const scaleX = useTransform(velocity, (speed) => 1 + Math.min(Math.abs(speed) / 4000, 0.3));
+  // Stretch by widening, not by scaleX, so the pill's rounded ends keep their shape.
+  const stretch = useTransform(velocity, (speed) => Math.min(Math.abs(speed) / 4000, 0.3));
+  const width = useTransform(() => slotWidthValue.get() * (1 + stretch.get()));
+  const indicatorLeft = useTransform(() => x.get() - (slotWidthValue.get() * stretch.get()) / 2);
   const press = useRef<Press | null>(null);
   const scrubbing = useRef(false);
   const suppressClick = useRef(false);
@@ -134,9 +137,8 @@ export function useBarScrub({ track, enabled, activeSlot, onSelect }: BarScrubOp
   return {
     active,
     over,
-    x,
+    left: indicatorLeft,
     width,
-    scaleX,
     handlers: {
       onPointerDown(event) {
         if (!enabled || event.button !== 0) return;
@@ -159,7 +161,7 @@ export function useBarScrub({ track, enabled, activeSlot, onSelect }: BarScrubOp
           event.currentTarget.setPointerCapture(event.pointerId);
           const from = current.slots.find((slot) => slot.id === activeSlot);
           x.jump(from?.left ?? followLeft(current, event.clientX, slotWidth));
-          setWidth(slotWidth);
+          slotWidthValue.set(slotWidth);
           setActive(true);
         }
         void moveTo(followLeft(current, event.clientX, slotWidth), followSpring);
