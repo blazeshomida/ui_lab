@@ -1,12 +1,12 @@
 import type { MotionValue } from "motion/react";
 import type { MouseEvent, PointerEvent, RefObject } from "react";
 
-import { animate, useMotionValue, useReducedMotion, useTransform, useVelocity } from "motion/react";
+import { animate, useMotionValue, useReducedMotion } from "motion/react";
 import { useRef, useState } from "react";
 
 /** Distance a press travels sideways before it becomes a scrub instead of a tap. */
 const scrubThreshold = 8;
-/** The indicator trails the finger on a stiff spring, so it stretches with speed. */
+/** The indicator trails the finger on a stiff spring. */
 const followSpring = { type: "spring", stiffness: 700, damping: 45 } as const;
 /** Release: the indicator settles into the chosen slot. */
 const landSpring = { type: "spring", stiffness: 520, damping: 34 } as const;
@@ -31,7 +31,7 @@ export interface BarScrub {
   active: boolean;
   /** The slot under the finger while scrubbing. */
   over: string | null;
-  /** The indicator's left edge and width, widened with speed about its centre. */
+  /** The indicator's left edge and width (its slot's width). */
   left: MotionValue<number>;
   width: MotionValue<number>;
   handlers: {
@@ -53,20 +53,17 @@ interface BarScrubOptions {
 
 /**
  * Press-and-slide selection for the tab bar, like iOS: once a press moves sideways
- * the indicator leaves its slot and follows the finger, stretching with speed, and
- * releasing selects the slot under the finger. A press that doesn't move stays a tap.
+ * the indicator leaves its slot and follows the finger at the slot's own size, and
+ * releasing selects the slot under the finger. A press that doesn't move stays a tap,
+ * and one that moves more up or down than sideways is left to the page.
  */
 export function useBarScrub({ track, enabled, activeSlot, onSelect }: BarScrubOptions): BarScrub {
   const reduceMotion = useReducedMotion();
   const [active, setActive] = useState(false);
   const [over, setOver] = useState<string | null>(null);
   const x = useMotionValue(0);
-  const slotWidthValue = useMotionValue(0);
-  const velocity = useVelocity(x);
-  // Stretch by widening, not by scaleX, so the pill's rounded ends keep their shape.
-  const stretch = useTransform(velocity, (speed) => Math.min(Math.abs(speed) / 4000, 0.3));
-  const width = useTransform(() => slotWidthValue.get() * (1 + stretch.get()));
-  const indicatorLeft = useTransform(() => x.get() - (slotWidthValue.get() * stretch.get()) / 2);
+  // The pill keeps its slot's size: a size driven by speed jumped about on a phone.
+  const width = useMotionValue(0);
   const press = useRef<Press | null>(null);
   const scrubbing = useRef(false);
   const suppressClick = useRef(false);
@@ -137,7 +134,7 @@ export function useBarScrub({ track, enabled, activeSlot, onSelect }: BarScrubOp
   return {
     active,
     over,
-    left: indicatorLeft,
+    left: x,
     width,
     handlers: {
       onPointerDown(event) {
@@ -151,17 +148,18 @@ export function useBarScrub({ track, enabled, activeSlot, onSelect }: BarScrubOp
         if (!scrubbing.current) {
           const dx = event.clientX - current.startX;
           const dy = event.clientY - current.startY;
-          // A mostly vertical press is someone scrolling past the bar; let it go.
-          if (Math.abs(dy) > scrubThreshold && Math.abs(dy) > Math.abs(dx)) {
+          // A press that moves more up or down than sideways is someone scrolling; let it go.
+          if (Math.abs(dy) > scrubThreshold && Math.abs(dy) >= Math.abs(dx)) {
             press.current = null;
             return;
           }
-          if (Math.abs(dx) <= scrubThreshold) return;
+          // Lock to the horizontal axis: start only on a clearly sideways move.
+          if (Math.abs(dx) <= scrubThreshold || Math.abs(dx) < Math.abs(dy) * 1.5) return;
           scrubbing.current = true;
           event.currentTarget.setPointerCapture(event.pointerId);
           const from = current.slots.find((slot) => slot.id === activeSlot);
           x.jump(from?.left ?? followLeft(current, event.clientX, slotWidth));
-          slotWidthValue.set(slotWidth);
+          width.set(slotWidth);
           setActive(true);
         }
         void moveTo(followLeft(current, event.clientX, slotWidth), followSpring);
