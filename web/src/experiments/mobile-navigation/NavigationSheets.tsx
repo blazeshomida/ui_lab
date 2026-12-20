@@ -1,6 +1,6 @@
 import type { ReactElement, ReactNode, RefObject } from "react";
 
-import { Dialog } from "@base-ui/react/dialog";
+import { Drawer } from "@base-ui/react/drawer";
 import { Check, Plus, X } from "lucide-react";
 import { useRef } from "react";
 
@@ -19,6 +19,8 @@ interface SheetControl {
 interface NavigationSheetProps extends SheetControl {
   trigger?: ReactElement | undefined;
   variant: "full" | "partial";
+  /** Heights the sheet can rest at, as Base UI snap points; the last is where it opens. */
+  snapPoints?: Drawer.Root.SnapPoint[] | undefined;
   title: string;
   description: string;
   children: ReactNode;
@@ -32,48 +34,60 @@ function NavigationSheet({
   variant,
   title,
   description,
+  snapPoints,
   children,
 }: NavigationSheetProps) {
   const popupRef = useRef<HTMLDivElement>(null);
   const container = usePortalContainer();
+  const openPoint = snapPoints?.at(-1) ?? null;
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      {trigger && <Dialog.Trigger render={trigger} />}
-      <Dialog.Portal container={container}>
-        <Dialog.Backdrop className="mobile-lab-sheet-backdrop" data-mobile-backdrop={variant} />
-        <Dialog.Viewport className="mobile-lab-sheet-viewport">
-          <Dialog.Popup
+    // Base UI's Drawer brings the sheet gestures: swipe down to dismiss with
+    // velocity-aware release, rubber-banding past the top, snap points, and
+    // arbitration with scrolling content.
+    <Drawer.Root
+      open={open}
+      onOpenChange={onOpenChange}
+      {...(snapPoints ? { snapPoints, defaultSnapPoint: openPoint } : {})}
+    >
+      {trigger && <Drawer.Trigger render={trigger} />}
+      <Drawer.Portal container={container}>
+        <Drawer.Backdrop className="mobile-lab-sheet-backdrop" data-mobile-backdrop={variant} />
+        <Drawer.Viewport className="mobile-lab-sheet-viewport">
+          <Drawer.Popup
             ref={popupRef}
             initialFocus={popupRef}
             finalFocus={finalFocus}
             className="mobile-lab-sheet"
             data-mobile-sheet={variant}
+            data-snap-points={snapPoints ? "" : undefined}
           >
-            {/* The grabber bar marks the sheet as a sheet; close it with the button, Escape or the backdrop. */}
+            {/* The grabber shows the sheet can be dragged; drag down anywhere on the sheet to dismiss it. */}
             <span className="mobile-lab-sheet-grabber" aria-hidden="true" data-mobile-grabber="" />
             <header className="mobile-lab-sheet-header">
-              <Dialog.Close
+              <Drawer.Close
                 render={
                   <Button variant="ghost" size="icon-lg" className="mobile-lab-icon-button" />
                 }
                 aria-label="Close sheet"
               >
                 <X aria-hidden="true" />
-              </Dialog.Close>
-              <Dialog.Title className="mobile-lab-sheet-title">{title}</Dialog.Title>
+              </Drawer.Close>
+              <Drawer.Title className="mobile-lab-sheet-title">{title}</Drawer.Title>
               <span aria-hidden="true" />
-              <Dialog.Description className="sr-only">{description}</Dialog.Description>
+              <Drawer.Description className="sr-only">{description}</Drawer.Description>
             </header>
-            <div className="mobile-lab-sheet-content">{children}</div>
-          </Dialog.Popup>
-        </Dialog.Viewport>
-      </Dialog.Portal>
-    </Dialog.Root>
+            <Drawer.Content className="mobile-lab-sheet-content">{children}</Drawer.Content>
+          </Drawer.Popup>
+        </Drawer.Viewport>
+      </Drawer.Portal>
+    </Drawer.Root>
   );
 }
 
 export const workspaceName = "Fieldnotes";
+
+const customizeSnapPoints: Drawer.Root.SnapPoint[] = [0.55, 1];
 
 export function WorkspaceAvatar() {
   return (
@@ -96,7 +110,7 @@ export function WorkspaceSheet({
       description="The demo has one workspace. Nothing here signs in or switches accounts."
     >
       <div className="mobile-lab-group">
-        <Dialog.Close
+        <Drawer.Close
           render={
             <button
               type="button"
@@ -111,7 +125,7 @@ export function WorkspaceSheet({
             <span className="mobile-lab-row-detail">Demo workspace</span>
           </span>
           <Check aria-hidden="true" />
-        </Dialog.Close>
+        </Drawer.Close>
         <button type="button" className="mobile-lab-row mobile-lab-row-muted" disabled>
           <Plus aria-hidden="true" />
           <span>Add an account</span>
@@ -126,6 +140,9 @@ export function CustomizeSheet(control: SheetControl) {
     <NavigationSheet
       {...control}
       variant="full"
+      // Like an iOS sheet with medium and large detents: it opens full height and
+      // can rest at about half before a further drag dismisses it.
+      snapPoints={customizeSnapPoints}
       title="Customize"
       description={customizeDescription}
     >

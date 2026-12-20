@@ -81,6 +81,8 @@ function CustomizeRow({
         type="button"
         ref={(element) => register(`grip-${id}`, element)}
         className="mobile-lab-row-action mobile-lab-grip"
+        // Dragging a row by its grip reorders it rather than swiping the sheet away.
+        data-base-ui-swipe-ignore=""
         aria-label={`Reorder ${label}, ${place}. Use arrow keys.`}
         onPointerDown={startDrag}
         onKeyDown={moveWithKeys}
