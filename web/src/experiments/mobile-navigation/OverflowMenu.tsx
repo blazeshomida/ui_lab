@@ -19,11 +19,21 @@ interface MoreButtonProps {
   open: boolean;
   menuId: string;
   ref: Ref<HTMLButtonElement>;
+  /** A scrub across the bar is over this slot. */
+  scrubOver?: boolean;
   onToggle: () => void;
 }
 
 /** The bar's fourth slot. It discloses the menu that grows out of the bar. */
-export function MoreButton({ current, indicator, open, menuId, ref, onToggle }: MoreButtonProps) {
+export function MoreButton({
+  current,
+  indicator,
+  open,
+  menuId,
+  ref,
+  scrubOver = false,
+  onToggle,
+}: MoreButtonProps) {
   const CurrentIcon = current?.icon;
   return (
     <Button
@@ -33,6 +43,7 @@ export function MoreButton({ current, indicator, open, menuId, ref, onToggle }: 
       className="mobile-lab-slot"
       data-mobile-slot="more"
       data-selected={current !== undefined}
+      data-scrub-over={scrubOver}
       aria-label={current ? `More, current destination: ${current.label}` : "More"}
       aria-expanded={open}
       aria-controls={menuId}
