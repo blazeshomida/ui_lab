@@ -148,7 +148,7 @@ function SectionInfo({ section, label }: { section: keyof typeof sectionHints; l
           side="top"
           align="start"
           sideOffset={6}
-          className="mobile-lab-menu-positioner"
+          className="mobile-lab-hint-positioner"
         >
           <Popover.Popup className="mobile-lab-hint-popup">
             <Popover.Description>{sectionHints[section]}</Popover.Description>

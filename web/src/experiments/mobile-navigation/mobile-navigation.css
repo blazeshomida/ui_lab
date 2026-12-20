@@ -517,6 +517,11 @@ button.mobile-lab-row:disabled {
   outline-offset: -2px;
 }
 
+/* Above the sheets (40 and 41), so a hint opened inside the Customize sheet isn't hidden behind it. */
+.mobile-lab-hint-positioner {
+  z-index: 50;
+}
+
 .mobile-lab-hint-popup {
   max-width: min(260px, var(--available-width));
   padding: 10px 12px;
