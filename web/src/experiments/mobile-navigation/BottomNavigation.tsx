@@ -6,9 +6,10 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
+import { CreateMenu } from "./CreateMenu";
 import { useNavigationPreferences } from "./experiment-context";
 import { barDestinations, slotFor } from "./navigation-preferences";
-import { CreateSheet, CustomizeSheet, WorkspaceSheet } from "./NavigationSheets";
+import { CustomizeSheet, WorkspaceSheet } from "./NavigationSheets";
 import { DestinationMenu, MoreButton } from "./OverflowMenu";
 
 // Bar geometry and motion follow Blaze's reference: the bar's own glass
@@ -33,6 +34,7 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
   const tabs = barDestinations(preferences);
   const activeSlot = slotFor(destination, preferences);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
   const reduceMotion = useReducedMotion();
   const layoutGroupId = useId();
   const menuId = useId();
@@ -135,7 +137,11 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
   }
 
   return (
-    <footer className="mobile-lab-chrome" onClickCapture={closeFromOutside}>
+    <footer
+      className="mobile-lab-chrome"
+      data-create-open={createOpen}
+      onClickCapture={closeFromOutside}
+    >
       {menuOpen ? (
         // Presses outside the expanded bar dismiss it without reaching the page.
         <div className="mobile-lab-dismiss" data-mobile-dismiss="" aria-hidden="true" />
@@ -211,7 +217,7 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
           />
         </motion.div>
       </motion.div>
-      <CreateSheet />
+      <CreateMenu open={createOpen} onOpenChange={setCreateOpen} />
       <WorkspaceSheet
         open={sheet === "workspaces"}
         onOpenChange={closeSheet}
