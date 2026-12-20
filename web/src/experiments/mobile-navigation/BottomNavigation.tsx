@@ -15,6 +15,7 @@ interface BottomNavigationProps {
 
 export function BottomNavigation({ destination }: BottomNavigationProps) {
   const [preferences] = useNavigationPreferences();
+  const tabs = barDestinations(preferences);
   const activeSlot = slotFor(destination, preferences);
   // The indicator follows the open More menu, then returns to the route's slot.
   const [menuOpen, setMenuOpen] = useState(false);
@@ -35,8 +36,13 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
   return (
     <footer className="mobile-lab-chrome">
       <LayoutGroup id={layoutGroupId}>
-        <nav aria-label="Mobile destinations" className="mobile-lab-bar mobile-lab-glass">
-          {barDestinations(preferences).map(({ id, label, to, icon: Icon }) => (
+        <nav
+          aria-label="Mobile destinations"
+          className="mobile-lab-bar mobile-lab-glass"
+          // Pinned tabs plus More; the bar sizes to its slots.
+          data-slots={tabs.length + 1}
+        >
+          {tabs.map(({ id, label, to, icon: Icon }) => (
             <Link
               key={id}
               to={to}

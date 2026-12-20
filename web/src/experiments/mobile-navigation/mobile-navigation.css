@@ -371,17 +371,31 @@ li[data-customize-row] {
   margin-inline: auto;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
 }
 
 .mobile-lab-bar {
+  --mobile-slot-width: 72px;
+  --mobile-slots: 4;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  flex: 1;
+  grid-template-columns: repeat(var(--mobile-slots), minmax(0, 1fr));
+  /* Size to the pinned tabs plus More, shrinking to fit narrow screens. */
+  flex: 0 1 auto;
+  width: calc(var(--mobile-slots) * var(--mobile-slot-width) + 10px);
   min-width: 0;
+  transition: width 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
   height: 60px;
   padding: 4px;
   border-radius: 999px;
+}
+
+.mobile-lab-bar[data-slots="2"] {
+  --mobile-slots: 2;
+}
+
+.mobile-lab-bar[data-slots="3"] {
+  --mobile-slots: 3;
 }
 
 .mobile-lab-bar .mobile-lab-slot {
@@ -729,6 +743,7 @@ li[data-customize-row] {
 @media (prefers-reduced-motion: reduce) {
   .mobile-lab-theme .mobile-lab-sheet[data-mobile-sheet],
   .mobile-lab-theme .mobile-lab-sheet-backdrop[data-mobile-backdrop],
+  .mobile-lab-theme .mobile-lab-bar,
   .mobile-lab-theme .mobile-lab-bar .mobile-lab-slot {
     transition-duration: 0ms;
   }
