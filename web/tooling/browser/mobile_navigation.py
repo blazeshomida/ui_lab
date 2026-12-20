@@ -183,6 +183,10 @@ def verify(page: Page, width: int, height: int) -> None:
     page.get_by_role("heading", name="Activity", exact=True).click()
     expect(search).to_have_count(0)
     more.click()
+    # Pointer opens focus the popup itself, so no destination looks highlighted.
+    page.wait_for_function(
+        "() => document.activeElement?.classList.contains('mobile-lab-popover')", timeout=1000
+    )
     evidence(page, f"{width}x{height}-overflow")
     search.click()
     heading(page, "Search")
@@ -199,7 +203,10 @@ def verify(page: Page, width: int, height: int) -> None:
     heading(page, "Settings")
     active(page, "more")
 
-    partial = page.get_by_role("button", name="Open partial sheet")
+    full = page.get_by_role("button", name="Full-screen sheet")
+    verify_sheet(page, full, "full", "full", width, height)
+
+    partial = page.get_by_role("button", name="Partial-height sheet")
     verify_sheet(page, partial, "partial", "partial", width, height)
     partial.click()
     expect(page.locator(SHEET)).to_have_count(1)
@@ -215,7 +222,7 @@ def verify(page: Page, width: int, height: int) -> None:
     expect(page.locator(SHEET)).to_have_count(0)
     expect(partial).to_be_focused()
 
-    long = page.get_by_role("button", name="Open long sheet")
+    long = page.get_by_role("button", name="Long partial sheet")
     long.click()
     expect(page.locator(SHEET)).to_be_visible()
     page.wait_for_timeout(320)
@@ -223,9 +230,10 @@ def verify(page: Page, width: int, height: int) -> None:
     assert content.evaluate("(el) => el.scrollHeight > el.clientHeight")
     content.evaluate("(el) => el.scrollTop = el.scrollHeight")
     assert content.evaluate("(el) => el.scrollTop > 0")
-    expect(page.get_by_role("button", name="Done")).to_be_in_viewport()
+    close = page.get_by_role("button", name="Close sheet")
+    expect(close).to_be_in_viewport()
     evidence(page, f"{width}x{height}-long")
-    page.get_by_role("button", name="Done").click()
+    close.click()
     expect(page.locator(SHEET)).to_have_count(0)
     expect(long).to_be_focused()
 
@@ -238,7 +246,7 @@ def verify(page: Page, width: int, height: int) -> None:
     page.evaluate("scrollTo(0, 180)")
     assert page.evaluate("scrollY") > 0
     create = page.get_by_role("button", name="Create")
-    verify_sheet(page, create, "full", "full", width, height)
+    verify_sheet(page, create, "partial", "create", width, height)
     active(page, "home")
     no_overflow(page)
     # Escape during entry; immediately reopen when the first exit completes.
@@ -255,8 +263,10 @@ def verify(page: Page, width: int, height: int) -> None:
     create.click()
     expect(search).to_have_count(0)
     expect(page.locator(SHEET)).to_be_visible()
-    page.get_by_role("button", name="Close sheet").click()
+    # A mock create action dismisses the sheet without changing the route.
+    page.get_by_role("button", name="New note").click()
     expect(page.locator(SHEET)).to_have_count(0)
+    expect(create).to_be_focused()
     active(page, "home")
     print(f"{width}x{height}: routes, history, overflow, keyboard, long content, interrupted entry and focus passed", flush=True)
 
@@ -300,14 +310,14 @@ def verify_safe_area(page: Page) -> None:
     assert abs(chrome["x"] - 12) <= 2
     assert abs(chrome["x"] + chrome["width"] - (390 - 20)) <= 2
     assert abs(chrome["y"] + chrome["height"] - (844 - 34 - 12)) <= 2
-    for name in ["Open partial sheet", "Create"]:
+    for name in ["Partial-height sheet", "Full-screen sheet", "Create"]:
         page.get_by_role("button", name=name).click()
         sheet = page.locator(SHEET)
         expect(sheet).to_be_visible()
         page.wait_for_timeout(320)
         assert sheet.evaluate("(el) => getComputedStyle(el).paddingBottom") == "34px"
         assert sheet.evaluate("(el) => getComputedStyle(el).paddingRight") == "20px"
-        if name == "Create":
+        if name == "Full-screen sheet":
             assert sheet.evaluate("(el) => getComputedStyle(el).paddingTop") == "24px"
         page.keyboard.press("Escape")
         expect(sheet).to_have_count(0)
@@ -318,7 +328,7 @@ def verify_safe_area(page: Page) -> None:
 def verify_reduced(page: Page) -> None:
     page.goto(BASE + ROUTE + "/settings")
     heading(page, "Settings")
-    for name in ["Open partial sheet", "Create"]:
+    for name in ["Partial-height sheet", "Full-screen sheet", "Create"]:
         trigger = page.get_by_role("button", name=name)
         trigger.click()
         sheet = page.locator(SHEET)
@@ -332,6 +342,58 @@ def verify_reduced(page: Page) -> None:
     active(page, "inbox")
     no_overflow(page)
     print("Reduced motion: sheets have zero CSS duration, indicator settles, focus restored", flush=True)
+
+
+def verify_appearance(page: Page) -> None:
+    """Capture matched light and dark states; the scoped theme must reach portaled overlays."""
+    theme = page.locator(".mobile-lab-theme")
+    toggle = page.get_by_role("button", name="Dark appearance")
+    more = page.locator('[data-mobile-slot="more"]')
+    page.goto(BASE + ROUTE)
+    heading(page, "Home")
+    expect(toggle).to_have_attribute("aria-pressed", "false")
+    assert "dark" not in (theme.get_attribute("class") or "")
+    surfaces = {}
+    for mode in ["light", "dark"]:
+        if mode == "dark":
+            toggle.click()
+            expect(toggle).to_have_attribute("aria-pressed", "true")
+            expect(theme).to_have_class("mobile-lab-theme dark")
+        page.get_by_role("link", name="Home", exact=True).click()
+        active(page, "home")
+        evidence(page, f"390x844-{mode}-default")
+        page.get_by_role("link", name="Inbox", exact=True).click()
+        active(page, "inbox")
+        evidence(page, f"390x844-{mode}-primary-selected")
+        more.click()
+        popover = page.locator(".mobile-lab-popover")
+        expect(popover).to_be_visible()
+        assert popover.evaluate("(el) => !!el.closest('.mobile-lab-theme')")
+        surfaces[mode] = popover.evaluate("(el) => getComputedStyle(el).backgroundColor")
+        page.wait_for_timeout(100)
+        evidence(page, f"390x844-{mode}-overflow-open")
+        page.get_by_role("link", name="Search", exact=True).click()
+        active(page, "more")
+        evidence(page, f"390x844-{mode}-overflow-selected")
+        page.get_by_role("button", name="Create").click()
+        sheet = page.locator(SHEET)
+        expect(sheet).to_be_visible()
+        assert sheet.evaluate("(el) => !!el.closest('.mobile-lab-theme')")
+        page.wait_for_timeout(450)
+        evidence(page, f"390x844-{mode}-create")
+        page.keyboard.press("Escape")
+        expect(sheet).to_have_count(0)
+        more.click()
+        page.get_by_role("link", name="Settings", exact=True).click()
+        heading(page, "Settings")
+        page.get_by_role("button", name="Full-screen sheet").click()
+        expect(sheet).to_be_visible()
+        page.wait_for_timeout(450)
+        evidence(page, f"390x844-{mode}-full")
+        page.keyboard.press("Escape")
+        expect(sheet).to_have_count(0)
+    assert surfaces["light"] != surfaces["dark"], surfaces
+    print("Appearance: light default, scoped dark reaches overflow and sheets", flush=True)
 
 
 def main() -> None:
@@ -350,6 +412,10 @@ def main() -> None:
         page = browser.new_page(viewport={"width": 390, "height": 844})
         page.on("pageerror", lambda error: errors.append(str(error)))
         verify_indicator_motion(page)
+        page.close()
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        verify_appearance(page)
         page.close()
         page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
         page.on("pageerror", lambda error: errors.append(str(error)))

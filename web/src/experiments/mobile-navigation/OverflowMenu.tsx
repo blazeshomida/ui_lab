@@ -3,11 +3,12 @@ import type { ReactNode } from "react";
 import { Popover } from "@base-ui/react/popover";
 import { Link, useRouter } from "@tanstack/react-router";
 import { Check, Ellipsis } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
 import { overflowDestinations } from "./destinations";
+import { usePortalContainer } from "./portal-container";
 
 interface OverflowMenuProps {
   active: boolean;
@@ -17,6 +18,8 @@ interface OverflowMenuProps {
 
 export function OverflowMenu({ active, current, indicator }: OverflowMenuProps) {
   const router = useRouter();
+  const container = usePortalContainer();
+  const popupRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
 
   // History traversal can change destinations without pressing a navigation link.
@@ -32,18 +35,26 @@ export function OverflowMenu({ active, current, indicator }: OverflowMenuProps) 
         aria-label={active ? `More, current destination: ${current}` : "More"}
       >
         {active && indicator}
-        <Ellipsis aria-hidden="true" size={21} />
+        <Ellipsis aria-hidden="true" size={20} strokeWidth={1.8} />
         <span>{active ? current : "More"}</span>
       </Popover.Trigger>
-      <Popover.Portal>
+      <Popover.Portal container={container}>
         <Popover.Positioner
           side="top"
           align="end"
           sideOffset={12}
           className="mobile-lab-popover-positioner"
         >
-          <Popover.Popup className="mobile-lab-popover">
-            <Popover.Title className="mobile-lab-popover-title">More destinations</Popover.Title>
+          <Popover.Popup
+            ref={popupRef}
+            // Keyboard opens focus the first destination; pointer opens keep the
+            // list unhighlighted until the person moves through it.
+            initialFocus={(openType) => (openType === "keyboard" ? true : popupRef.current)}
+            className="mobile-lab-popover"
+          >
+            <header className="mobile-lab-popover-header">
+              <Popover.Title className="mobile-lab-popover-title">Destinations</Popover.Title>
+            </header>
             {overflowDestinations.map(({ id, label, to, icon: Icon }) => (
               <Link
                 key={id}

@@ -1,57 +1,63 @@
 import type { DestinationId } from "./destinations";
 
-import { destinations } from "./destinations";
-import { PartialSheet } from "./NavigationSheets";
+import { CircleDot } from "lucide-react";
+
+import { FullSheetExample, PartialSheetExample } from "./NavigationSheets";
 
 const pageDetails = {
   home: {
-    description: "Your workspace at a glance.",
+    label: "Workspace",
     items: ["Review project notes", "Plan the week", "Organize references"],
   },
   inbox: {
-    description: "Notes waiting for your attention.",
+    label: "Waiting for you",
     items: ["Design review", "Draft feedback", "New reference"],
   },
   activity: {
-    description: "Recent changes in your workspace.",
+    label: "Recent changes",
     items: ["Updated project notes", "Added a reference", "Archived a draft"],
   },
   search: {
-    description: "Explore your workspace.",
+    label: "Recent searches",
     items: ["Research notes", "Design sketches", "Project briefs"],
   },
   settings: {
-    description: "Workspace preferences and sheet examples.",
+    label: "Preferences",
     items: ["Profile", "Notifications", "Workspace"],
   },
-} satisfies Record<DestinationId, { description: string; items: string[] }>;
+} satisfies Record<DestinationId, { label: string; items: string[] }>;
 
+// The layout renders the page title beside the appearance control.
 export function MobileDemoPage({ id }: { id: DestinationId }) {
-  const destination = destinations.find((item) => item.id === id);
   const details = pageDetails[id];
 
   return (
     <section className="mobile-lab-page">
-      <h1>{destination?.label}</h1>
-      <p>{details.description}</p>
       {id === "search" && (
-        <label className="mobile-lab-field">
-          Search notes
-          <input type="search" placeholder="Search workspace" />
-        </label>
+        <input
+          type="search"
+          className="mobile-lab-search"
+          placeholder="Search workspace"
+          aria-label="Search workspace"
+        />
       )}
       {id === "settings" && (
-        <div className="mobile-lab-settings">
-          <PartialSheet />
-          <PartialSheet long />
-        </div>
+        <>
+          <h2 className="mobile-lab-section-label">Presentation examples</h2>
+          <div className="mobile-lab-group">
+            <FullSheetExample />
+            <PartialSheetExample />
+            <PartialSheetExample long />
+          </div>
+        </>
       )}
-      <ul className="mobile-lab-items">
+      <h2 className="mobile-lab-section-label">{details.label}</h2>
+      <ul className="mobile-lab-items mobile-lab-group">
         {Array.from({ length: id === "home" ? 15 : details.items.length }, (_, index) => {
           const item = details.items[index % details.items.length];
           return (
-            <li key={index}>
-              <span className="mobile-lab-item-mark" aria-hidden="true" />
+            <li key={index} className="mobile-lab-row">
+              <CircleDot aria-hidden="true" className="mobile-lab-row-mark" />
               <span>{item}</span>
             </li>
           );

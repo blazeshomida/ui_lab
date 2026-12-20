@@ -5,7 +5,7 @@ import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { useId } from "react";
 
 import { primaryDestinations, slotForDestination } from "./destinations";
-import { ComposerSheet } from "./NavigationSheets";
+import { CreateSheet } from "./NavigationSheets";
 import { OverflowMenu } from "./OverflowMenu";
 
 interface BottomNavigationProps {
@@ -30,7 +30,7 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
   return (
     <footer className="mobile-lab-chrome">
       <LayoutGroup id={layoutGroupId}>
-        <nav aria-label="Mobile destinations" className="mobile-lab-bar">
+        <nav aria-label="Mobile destinations" className="mobile-lab-bar mobile-lab-glass">
           {primaryDestinations.map(({ id, label, to, icon: Icon }) => (
             <Link
               key={id}
@@ -41,7 +41,7 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
               data-selected={activeSlot === id}
             >
               {activeSlot === id && indicator}
-              <Icon aria-hidden="true" size={21} strokeWidth={1.8} />
+              <Icon aria-hidden="true" size={20} strokeWidth={1.8} />
               <span>{label}</span>
             </Link>
           ))}
@@ -52,7 +52,7 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
           />
         </nav>
       </LayoutGroup>
-      <ComposerSheet />
+      <CreateSheet />
     </footer>
   );
 }
