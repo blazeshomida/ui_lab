@@ -251,12 +251,17 @@ def settle_bar(page: Page) -> dict:
     page.wait_for_function(
         """() => new Promise((resolve) => {
             const bar = document.querySelector('.mobile-lab-bar');
-            let last = bar.getBoundingClientRect().height, stable = 0;
+            const track = document.querySelector('.mobile-lab-track');
+            const panel = document.querySelector('.mobile-lab-expanded');
+            const size = () => { const r = bar.getBoundingClientRect(); return [r.width, r.height]; };
+            const resting = (el) => ['0', '1'].includes(getComputedStyle(el).opacity);
+            let last = size(), stable = 0;
             const tick = () => {
-                const now = bar.getBoundingClientRect().height;
-                stable = Math.abs(now - last) < 0.25 ? stable + 1 : 0;
+                const now = size();
+                const still = Math.abs(now[0] - last[0]) < 0.25 && Math.abs(now[1] - last[1]) < 0.25;
+                stable = still && resting(track) && resting(panel) ? stable + 1 : 0;
                 last = now;
-                if (stable >= 6) resolve(true); else requestAnimationFrame(tick);
+                if (stable >= 8) resolve(true); else requestAnimationFrame(tick);
             };
             requestAnimationFrame(tick);
         })"""
@@ -283,6 +288,59 @@ def verify_expansion(page: Page, height: int) -> None:
     assert abs(closed["radius"] - 30) <= 0.5 and closed["track"] == "1", closed
     page.wait_for_function("() => getComputedStyle(document.querySelector('.mobile-lab-expanded')).visibility === 'hidden'")
     page.locator('[data-mobile-slot="more"]').click()
+
+
+MORE_SAMPLER = """() => {
+    window.__moreFrames = [];
+    const started = performance.now();
+    const bar = document.querySelector('.mobile-lab-bar');
+    const track = document.querySelector('.mobile-lab-track');
+    function sample(now) {
+        const r = bar.getBoundingClientRect();
+        const rows = [...document.querySelectorAll('.mobile-lab-expanded .mobile-lab-menu-link')];
+        const ts = getComputedStyle(track);
+        window.__moreFrames.push({
+            time: now - started, width: r.width, height: r.height, center: (r.left + r.right) / 2, bottom: r.bottom,
+            trackScale: ts.transform === 'none' ? 1 : new DOMMatrixReadOnly(ts.transform).a,
+            trackFilter: ts.filter, trackOpacity: parseFloat(ts.opacity),
+            first: parseFloat(getComputedStyle(rows[0]).opacity),
+            last: parseFloat(getComputedStyle(rows[rows.length - 1]).opacity),
+        });
+        if (now - started < 800) requestAnimationFrame(sample);
+    }
+    requestAnimationFrame(sample);
+}"""
+
+
+def verify_more_motion(page: Page, more: Locator, width: int, height: int) -> None:
+    """Linear's More transition: the bar pinches toward its own centre, its tabs shrink and blur,
+    then the surface springs up into the menu and the rows sharpen top to bottom."""
+    page.wait_for_function("() => getComputedStyle(document.querySelector('.mobile-lab-expanded')).visibility === 'hidden'")
+    settle_bar(page)
+    rest = page.locator(".mobile-lab-bar").bounding_box()
+    assert rest
+    page.evaluate(MORE_SAMPLER)
+    more.click()
+    page.wait_for_timeout(840)
+    frames = page.evaluate("window.__moreFrames")
+    evidence(page, f"{width}x{height}-more-motion", frames)
+    rest_center = rest["x"] + rest["width"] / 2
+    assert all(abs(f["center"] - rest_center) <= 1 for f in frames), frames
+    assert all(abs(f["bottom"] - (rest["y"] + rest["height"])) <= 1 for f in frames), frames
+    narrowest = min(frames, key=lambda f: f["width"])
+    assert narrowest["width"] <= rest["width"] * 0.75, narrowest
+    # The pinch comes first: at its narrowest the surface has barely started to grow.
+    assert narrowest["height"] < 160, narrowest
+    assert abs(frames[-1]["width"] - rest["width"]) <= 1, frames[-1]
+    assert any(f["trackScale"] < 0.9 and f["trackFilter"] != "blur(0px)" and f["trackOpacity"] > 0.05 for f in frames), frames
+    peak = max(f["height"] for f in frames)
+    assert peak > frames[-1]["height"] + 2, (peak, frames[-1])
+    middle = [f for f in frames if 0.05 < f["first"] < 0.95]
+    assert middle and any(f["first"] > f["last"] + 0.05 for f in middle), frames
+    assert frames[-1]["first"] == 1 and frames[-1]["last"] == 1, frames[-1]
+    page.keyboard.press("Escape")
+    settle_bar(page)
+    print(f"{width}x{height} More motion: pinch toward the bar's centre {narrowest['width']:.0f}/{rest['width']:.0f}px, growth peak {peak:.0f}px settling at {frames[-1]['height']:.0f}px, rows staggered", flush=True)
 
 
 def verify(page: Page, width: int, height: int) -> None:
@@ -330,6 +388,7 @@ def verify(page: Page, width: int, height: int) -> None:
     # Outside press dismisses; the tall menu can cover the page title on small screens.
     page.mouse.click(8, 8)
     expect(search).to_have_count(0)
+    verify_more_motion(page, more, width, height)
     more.click()
     # Opening More leaves the indicator on the route's slot; only a new choice moves it.
     expect(page.locator(INDICATOR)).to_have_count(1)
@@ -418,7 +477,7 @@ def verify_create_menu(page: Page, more: Locator, width: int, height: int) -> No
     expect(menu.get_by_role("separator")).to_have_count(1)
     labels = menu.get_by_role("menuitem").all_inner_texts()
     assert labels == ["Quick capture", "Note", "Draft", "Collection"], labels
-    page.wait_for_timeout(350)
+    page.wait_for_timeout(700)
     box = menu.bounding_box()
     assert box
     # Anchored at the button's bottom-right corner, inside the viewport.
@@ -426,11 +485,26 @@ def verify_create_menu(page: Page, more: Locator, width: int, height: int) -> No
     assert abs(box["y"] + box["height"] - (resting["y"] + resting["height"])) <= 2, (box, resting)
     assert box["x"] >= 0 and box["y"] >= 0, box
     # The bar and the Create button fade out and stop taking taps.
-    for selector in [".mobile-lab-chrome > .mobile-lab-bar", ".mobile-lab-chrome > .mobile-lab-create"]:
+    for selector in [".mobile-lab-chrome > .mobile-lab-bar-frame", ".mobile-lab-chrome > .mobile-lab-create"]:
         style = page.locator(selector).evaluate("(el) => [getComputedStyle(el).opacity, getComputedStyle(el).pointerEvents]")
         assert style == ["0", "none"], (selector, style)
+    # The bar zooms out toward its centre and blurs rather than only fading.
+    frame_style = page.locator(".mobile-lab-bar-frame").evaluate("(el) => [getComputedStyle(el).scale, getComputedStyle(el).filter]")
+    assert frame_style == ["0.9", "blur(6px)"], frame_style
+    assert menu.evaluate("(el) => getComputedStyle(el).clipPath") == "inset(0px round 28px)"
     assert abs(page.evaluate("scrollY") - start_scroll) <= 2
     evidence(page, f"{width}x{height}-create-menu")
+    page.keyboard.press("Escape")
+    expect(menu).to_have_count(0)
+    page.wait_for_timeout(250)
+    verify_morph(page, create, CREATE_MENU, "bottom-end", 60, 28)
+    evidence(page, f"{width}x{height}-create-morph", MORPH_FRAMES_HOLDER)
+    page.keyboard.press("Escape")
+    expect(menu).to_have_count(0)
+    page.wait_for_timeout(250)
+    create.click()
+    expect(menu).to_be_visible()
+    page.wait_for_timeout(600)
     # Menu keyboard: arrows move through items, Escape returns focus to Create.
     page.keyboard.press("ArrowDown")
     page.keyboard.press("ArrowDown")
@@ -462,6 +536,88 @@ def verify_create_menu(page: Page, more: Locator, width: int, height: int) -> No
     expect(chrome).to_have_attribute("data-create-open", "false")
     no_overflow(page)
     print(f"{width}x{height} Create menu: anchored at the button corner, chrome hidden, keyboard, More handoff and mock action passed", flush=True)
+
+
+MORPH_FRAMES_HOLDER: list = []
+
+MORPH_SAMPLER = """(selector) => {
+    window.__morphFrames = [];
+    const started = performance.now();
+    function sample(now) {
+        const popup = document.querySelector(selector);
+        if (popup) {
+            const style = getComputedStyle(popup);
+            const items = [...popup.querySelectorAll('[role="menuitem"]')];
+            window.__morphFrames.push({
+                time: now - started, clip: style.clipPath, height: popup.offsetHeight, width: popup.offsetWidth,
+                first: items.length ? parseFloat(getComputedStyle(items[0]).opacity) : null,
+                last: items.length ? parseFloat(getComputedStyle(items[items.length - 1]).opacity) : null,
+            });
+        }
+        if (now - started < 700) requestAnimationFrame(sample);
+    }
+    requestAnimationFrame(sample);
+}"""
+
+
+def inset_length(token: str, reference: float) -> float:
+    """Resolve one inset() length: px, %, or a calc() of the two, against the popup's size."""
+    expression = token.removeprefix("calc(").removesuffix(")")
+    total, sign = 0.0, 1.0
+    for part in expression.split():
+        if part in ("+", "-"):
+            sign = 1.0 if part == "+" else -1.0
+        elif part.endswith("%"):
+            total += sign * float(part[:-1]) / 100 * reference
+        else:
+            total += sign * float(part.removesuffix("px"))
+    return total
+
+
+def inset_values(clip: str, width: float, height: float) -> list[float]:
+    body = clip[clip.index("(") + 1 : clip.rindex(")")]
+    body = body.split(" round ")[0]
+    tokens, depth, current = [], 0, ""
+    for char in body:
+        if char == " " and depth == 0:
+            if current:
+                tokens.append(current)
+            current = ""
+            continue
+        depth += char == "("
+        depth -= char == ")"
+        current += char
+    if current:
+        tokens.append(current)
+    while len(tokens) < 4:
+        tokens.append(tokens[len(tokens) - 2] if len(tokens) >= 2 else tokens[0])
+    references = [height, width, height, width]
+    return [inset_length(t, r) for t, r in zip(tokens, references)]
+
+
+def verify_morph(page: Page, trigger: Locator, selector: str, corner: str, size: int, radius: int) -> None:
+    """A menu that grows out of its button starts clipped to the button's circle at the anchored corner."""
+    page.evaluate(MORPH_SAMPLER, selector)
+    trigger.click()
+    page.wait_for_timeout(740)
+    frames = page.evaluate("window.__morphFrames")
+    MORPH_FRAMES_HOLDER[:] = frames
+    assert len(frames) >= 10, frames
+    first = frames[0]
+    top, right, bottom, left = inset_values(first["clip"], first["width"], first["height"])
+    # The first frame is (nearly) the button: only a corner the button's size stays unclipped.
+    visible_w = first["width"] - left - right
+    visible_h = first["height"] - top - bottom
+    assert visible_w <= size + 24 and visible_h <= size + 24, first
+    if corner == "bottom-end":
+        assert bottom <= 1 and right <= 1 and top > first["height"] * 0.4, first
+    else:
+        assert top <= 1 and right <= 1 and bottom > first["height"] * 0.4, first
+    assert frames[-1]["clip"] == f"inset(0px round {radius}px)", frames[-1]
+    # Rows sharpen in order: early on the first row leads the last.
+    middle = [f for f in frames if f["first"] is not None and 0.05 < f["first"] < 0.95]
+    assert middle and any(f["first"] > f["last"] + 0.05 for f in middle), frames
+    assert frames[-1]["first"] == 1 and frames[-1]["last"] == 1, frames[-1]
 
 
 TOP_ACTIONS = {
@@ -500,11 +656,18 @@ def verify_top_actions(page: Page, width: int, height: int) -> None:
     page.goto(BASE + ROUTE)
     heading(page, "Inbox")
     filter_button = page.get_by_role("button", name="Filter")
-    filter_button.click()
-    popup = page.locator(".mobile-lab-menu")
-    expect(popup).to_be_visible()
+    resting = filter_button.bounding_box()
+    verify_morph(page, filter_button, ".mobile-lab-top-menu", "top-end", 40, 20)
+    popup = page.locator(".mobile-lab-top-menu")
     expect(popup.get_by_role("menuitem").first).to_be_visible()
-    page.wait_for_timeout(250)
+    box = popup.bounding_box()
+    assert resting and box
+    # It grows out of the button, anchored at the button's top-right corner.
+    assert abs(box["x"] + box["width"] - (resting["x"] + resting["width"])) <= 2, (box, resting)
+    assert abs(box["y"] - resting["y"]) <= 2, (box, resting)
+    # Unlike Create, it leaves the bar and Create in place.
+    for selector in [".mobile-lab-chrome > .mobile-lab-bar-frame", ".mobile-lab-chrome > .mobile-lab-create"]:
+        assert page.locator(selector).evaluate("(el) => getComputedStyle(el).opacity") == "1", selector
     evidence(page, f"{width}x{height}-top-action-menu")
     page.keyboard.press("Escape")
     expect(popup).to_have_count(0)
@@ -517,6 +680,108 @@ def verify_top_actions(page: Page, width: int, height: int) -> None:
     assert "mobile-lab-glass" in (back.get_attribute("class") or "")
     expect(page.locator(".mobile-lab-top-actions")).to_have_count(0)
     print(f"{width}x{height} Top actions: per-page capsules smaller than the bar, menus, and nested back button passed", flush=True)
+
+
+def sheet_top(page: Page) -> float:
+    box = page.locator(SHEET).bounding_box()
+    assert box
+    return box["y"]
+
+
+def drag_sheet(page: Page, dy: float, steps: int = 20, step_ms: int = 16, hold: bool = False) -> None:
+    """Drag the open sheet by its header (where the grabber is), `dy` px down (negative is up)."""
+    header = page.locator(f"{SHEET} .mobile-lab-sheet-title").bounding_box()
+    assert header
+    x, y = header["x"] + header["width"] / 2, header["y"] + header["height"] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    for step in range(1, steps + 1):
+        page.mouse.move(x, y + dy * step / steps)
+        page.wait_for_timeout(step_ms)
+    if hold:
+        page.wait_for_timeout(250)
+    page.mouse.up()
+
+
+def verify_sheet_gestures(page: Page) -> None:
+    """Sheets follow the finger: drag down to dismiss, short drags spring back, drags up
+    rubber-band, a flick closes, Customize snaps to a lower height, and a row's grip
+    reorders without moving the sheet."""
+    sheet = page.locator(SHEET)
+    page.goto(BASE + ROUTE + "/settings")
+    heading(page, "Settings")
+    workspace = page.get_by_role("button", name="Workspace: Fieldnotes")
+
+    workspace.click()
+    expect(sheet).to_be_visible()
+    page.wait_for_timeout(400)
+    rest = sheet_top(page)
+    # A short, slow drag springs back.
+    drag_sheet(page, 30, steps=10, step_ms=30, hold=True)
+    page.wait_for_timeout(450)
+    expect(sheet).to_be_visible()
+    assert abs(sheet_top(page) - rest) <= 2, (sheet_top(page), rest)
+    # Dragging up past the resting height resists: the sheet moves far less than the finger.
+    header = page.locator(f"{SHEET} .mobile-lab-sheet-title").bounding_box()
+    assert header
+    x, y = header["x"] + header["width"] / 2, header["y"] + header["height"] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    for step in range(1, 21):
+        page.mouse.move(x, y - 120 * step / 20)
+        page.wait_for_timeout(16)
+    lifted = rest - sheet_top(page)
+    assert 0 < lifted < 60, lifted
+    page.mouse.up()
+    page.wait_for_timeout(450)
+    assert abs(sheet_top(page) - rest) <= 2
+    # A long drag down dismisses and returns focus to the trigger.
+    drag_sheet(page, 220, steps=20, hold=True)
+    expect(sheet).to_have_count(0)
+    expect(workspace).to_be_focused()
+    # A quick flick of under 100px dismisses too.
+    workspace.click()
+    expect(sheet).to_be_visible()
+    page.wait_for_timeout(400)
+    drag_sheet(page, 90, steps=4, step_ms=8)
+    expect(sheet).to_have_count(0)
+    expect(workspace).to_be_focused()
+
+    # Customize opens full height and rests at about half on a medium drag.
+    more = page.locator('[data-mobile-slot="more"]')
+    more.click()
+    page.get_by_role("button", name="Customize tabs").click()
+    expect(sheet).to_be_visible()
+    page.wait_for_timeout(500)
+    assert abs(sheet_top(page)) <= 2, sheet_top(page)
+    drag_sheet(page, 844 * 0.4, steps=24, hold=True)
+    page.wait_for_timeout(500)
+    expect(sheet).to_be_visible()
+    half = sheet_top(page)
+    assert abs(half - 844 * 0.45) <= 6, half
+    evidence(page, "390x844-customize-half")
+    # At half height the list still scrolls to its last row inside the screen.
+    content = page.locator(f"{SHEET} .mobile-lab-sheet-content")
+    content.evaluate("(el) => el.scrollTop = el.scrollHeight")
+    reset = page.get_by_role("button", name="Reset tabs")
+    reset_box = reset.bounding_box()
+    assert reset_box and reset_box["y"] + reset_box["height"] <= 844, reset_box
+    content.evaluate("(el) => el.scrollTop = 0")
+    # Dragging a row by its grip reorders without moving the sheet.
+    drag_grip(page, "favorites", '[data-customize-row="reviews"]', 0)
+    assert abs(sheet_top(page) - half) <= 2, (sheet_top(page), half)
+    assert visible_order(page)[:4] == ["inbox", "favorites", "reviews", "my-issues"], visible_order(page)
+    page.get_by_role("button", name="Reset tabs").click()
+    # Dragging up returns it to full height; a long drag down from half dismisses.
+    drag_sheet(page, -844 * 0.4, steps=24, hold=True)
+    page.wait_for_timeout(500)
+    assert abs(sheet_top(page)) <= 2, sheet_top(page)
+    drag_sheet(page, 844 * 0.4, steps=24, hold=True)
+    page.wait_for_timeout(500)
+    drag_sheet(page, 260, steps=20, hold=True)
+    expect(sheet).to_have_count(0)
+    expect(more).to_be_focused()
+    print("Sheet gestures: spring-back, rubber-band past the top, drag and flick to dismiss, Customize half-height snap with scrolling and grip reorder, focus return passed", flush=True)
 
 
 def verify_indicator_motion(page: Page) -> None:
@@ -610,8 +875,9 @@ def verify_reduced(page: Page) -> None:
     create.click()
     menu = page.locator(CREATE_MENU)
     expect(menu).to_be_visible()
-    durations = menu.evaluate("(el) => getComputedStyle(el).transitionDuration")
-    assert set(d.strip() for d in durations.split(",")) == {"0s"}, durations
+    style = menu.evaluate("(el) => [getComputedStyle(el).transitionProperty, getComputedStyle(el).clipPath]")
+    assert style == ["opacity", "inset(0px round 28px)"], style
+    assert page.locator(".mobile-lab-bar-frame").evaluate("(el) => [getComputedStyle(el).scale, getComputedStyle(el).filter]") == ["none", "none"]
     assert set(d.strip() for d in create.evaluate("(el) => getComputedStyle(el).transitionDuration").split(",")) == {"0s"}
     page.keyboard.press("Escape")
     expect(create).to_be_focused()
@@ -624,7 +890,7 @@ def verify_reduced(page: Page) -> None:
     settled = settle_bar(page)["bar"]["height"]
     assert first > 200 and abs(first - settled) <= 1, (first, settled)
     page.keyboard.press("Escape")
-    print("Reduced motion: sheets and the Create menu have zero CSS duration, the bar expands instantly, indicator settles, focus restored", flush=True)
+    print("Reduced motion: sheets have zero CSS duration, the Create menu only fades, the bar expands instantly without a pinch, indicator settles, focus restored", flush=True)
 
 
 # Resolve each surface's colour, composited over the page, to a 0-255 grey level.
@@ -712,7 +978,7 @@ def verify_appearance(page: Page) -> None:
         create_menu = page.locator(CREATE_MENU)
         expect(create_menu).to_be_visible()
         assert create_menu.evaluate("(el) => !!el.closest('.mobile-lab-theme')")
-        page.wait_for_timeout(400)
+        page.wait_for_timeout(750)
         evidence(page, f"390x844-{mode}-create-menu")
         page.keyboard.press("Escape")
         expect(create_menu).to_have_count(0)
@@ -735,7 +1001,7 @@ def verify_appearance(page: Page) -> None:
         heading(page, "Inbox")
         page.get_by_role("button", name="Filter").click()
         expect(page.locator(".mobile-lab-menu")).to_be_visible()
-        page.wait_for_timeout(250)
+        page.wait_for_timeout(750)
         evidence(page, f"390x844-{mode}-top-actions")
         page.keyboard.press("Escape")
     assert surfaces["light"] != surfaces["dark"], surfaces
@@ -812,8 +1078,8 @@ def verify_customization(page: Page) -> None:
     assert after_third == "more", after_third
     expect(page.locator('[data-list-break="more"]')).to_have_text("More")
     expect(page.get_by_text("Other", exact=True)).to_have_count(0)
-    # Help lives in a description at the top and an info popover per section.
-    expect(page.locator(".mobile-lab-list-description")).to_contain_text("The top 3 destinations are pinned to the tab bar")
+    # Help lives in an info popover per section; Blaze dropped the description at the top.
+    expect(page.get_by_text("The top 3 destinations are pinned to the tab bar")).to_have_count(0)
     expect(page.locator(".mobile-lab-section-hint")).to_have_count(0)
     expect(page.locator(".mobile-lab-list-note")).to_have_count(0)
     for section in ["Pinned", "More", "Hidden"]:
@@ -967,7 +1233,7 @@ def verify_customization(page: Page) -> None:
         }))"""
     )
     assert separators and all(s["border"] == "0px" and s["line"] == "1px" for s in separators), separators
-    print("Customization: always three bar tabs from one ordered list (Pinned is the top three), More label, description and section info popovers, keyboard and pointer moves across More, hidden section with a three-visible floor, drag and arrow keys in and out of Hidden, dashed Empty sections that take drops, inset row separators, shared sheet and page state, reset passed", flush=True)
+    print("Customization: always three bar tabs from one ordered list (Pinned is the top three), More label, section info popovers with no description, keyboard and pointer moves across More, hidden section with a three-visible floor, drag and arrow keys in and out of Hidden, dashed Empty sections that take drops, inset row separators, shared sheet and page state, reset passed", flush=True)
 
 
 def main() -> None:
@@ -986,6 +1252,10 @@ def main() -> None:
         page = browser.new_page(viewport={"width": 390, "height": 844})
         page.on("pageerror", lambda error: errors.append(str(error)))
         verify_indicator_motion(page)
+        page.close()
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        verify_sheet_gestures(page)
         page.close()
         page = browser.new_page(viewport={"width": 390, "height": 844})
         page.on("pageerror", lambda error: errors.append(str(error)))
