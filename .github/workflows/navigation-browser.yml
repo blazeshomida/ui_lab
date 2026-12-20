@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "web/src/experiments/navigation/**"
+      - "web/src/experiments/mobile-navigation/**"
+      - "web/src/components/ui/**"
       - "web/src/router.tsx"
       - "web/index.html"
       - "web/tooling/browser/**"
@@ -64,3 +66,13 @@ jobs:
           done
           curl --fail --silent http://127.0.0.1:4175/ > /dev/null
           "$RUNNER_TEMP/browser-venv/bin/python" tooling/browser/navigation.py
+          UI_LAB_MOBILE_EVIDENCE="$RUNNER_TEMP/mobile-navigation-evidence" "$RUNNER_TEMP/browser-venv/bin/python" tooling/browser/mobile_navigation.py
+
+      - name: Upload mobile navigation evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: mobile-navigation-evidence
+          path: ${{ runner.temp }}/mobile-navigation-evidence
+          if-no-files-found: ignore
+          retention-days: 14

@@ -6,11 +6,13 @@ import {
   createRouter,
   redirect,
   notFound,
+  lazyRouteComponent,
 } from "@tanstack/react-router";
 import { Activity, ChartNoAxesCombined, Layers, Settings, Wallet } from "lucide-react";
 
 import { App } from "@/App";
 import { Counter } from "@/experiments/counter/Counter";
+import { MobileDemoPage } from "@/experiments/mobile-navigation/DemoPage";
 import {
   DemoPage,
   DraftAccount,
@@ -53,6 +55,40 @@ const counterRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/experiments/counter",
   component: Counter,
+});
+
+const mobileNavigationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "experiments/mobile-navigation",
+  component: lazyRouteComponent(
+    () => import("@/experiments/mobile-navigation/MobileNavigation"),
+    "MobileNavigation",
+  ),
+});
+const mobileHome = createRoute({
+  getParentRoute: () => mobileNavigationRoute,
+  path: "/",
+  component: () => <MobileDemoPage id="home" />,
+});
+const mobileInbox = createRoute({
+  getParentRoute: () => mobileNavigationRoute,
+  path: "inbox",
+  component: () => <MobileDemoPage id="inbox" />,
+});
+const mobileActivity = createRoute({
+  getParentRoute: () => mobileNavigationRoute,
+  path: "activity",
+  component: () => <MobileDemoPage id="activity" />,
+});
+const mobileSearch = createRoute({
+  getParentRoute: () => mobileNavigationRoute,
+  path: "search",
+  component: () => <MobileDemoPage id="search" />,
+});
+const mobileSettings = createRoute({
+  getParentRoute: () => mobileNavigationRoute,
+  path: "settings",
+  component: () => <MobileDemoPage id="settings" />,
 });
 
 const navigationRoute = createRoute({
@@ -697,6 +733,13 @@ export const router = createRouter({
   routeTree: rootRoute.addChildren([
     indexRoute,
     counterRoute,
+    mobileNavigationRoute.addChildren([
+      mobileHome,
+      mobileInbox,
+      mobileActivity,
+      mobileSearch,
+      mobileSettings,
+    ]),
     navigationRoute.addChildren([
       navigationIndex,
       stackRoute.addChildren([stackIndex, stackDetail]),
