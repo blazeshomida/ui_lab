@@ -33,8 +33,6 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
   const tabs = barDestinations(preferences);
   const activeSlot = slotFor(destination, preferences);
   const [menuOpen, setMenuOpen] = useState(false);
-  // The indicator follows the open menu, then returns to the route's slot.
-  const indicatorSlot = menuOpen ? "more" : activeSlot;
   const reduceMotion = useReducedMotion();
   const layoutGroupId = useId();
   const menuId = useId();
@@ -172,7 +170,7 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
                 data-mobile-slot={id}
                 data-selected={activeSlot === id}
               >
-                {indicatorSlot === id && indicator}
+                {activeSlot === id && indicator}
                 <Icon aria-hidden="true" size={22} strokeWidth={1.8} />
                 <span className="sr-only">{label}</span>
               </Link>
@@ -180,7 +178,9 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
             <MoreButton
               ref={moreRef}
               current={activeSlot === "more" ? destination : undefined}
-              indicator={indicatorSlot === "more" ? indicator : null}
+              // The bar morphs into the menu, so the indicator stays on the route's slot
+              // until a new destination is chosen.
+              indicator={activeSlot === "more" ? indicator : null}
               open={menuOpen}
               menuId={menuId}
               onToggle={() => setMenuOpen((open) => !open)}

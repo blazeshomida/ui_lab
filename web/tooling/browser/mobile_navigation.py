@@ -297,7 +297,7 @@ def verify(page: Page, width: int, height: int) -> None:
     expect(page.get_by_role("button", name="Switch workspace, Fieldnotes")).to_be_focused()
     page.keyboard.press("Escape")
     expect(more).to_be_focused()
-    # Closing returns the indicator to the route's slot.
+    # The indicator stays on the route's slot throughout.
     active(page, "my-issues")
     search = page.get_by_role("link", name="Search", exact=True)
     expect(search).to_have_count(0)
@@ -306,17 +306,9 @@ def verify(page: Page, width: int, height: int) -> None:
     page.mouse.click(8, 8)
     expect(search).to_have_count(0)
     more.click()
-    # The indicator follows the open menu to the More slot.
-    page.wait_for_function(
-        """() => {
-            const slot = document.querySelector('[data-mobile-slot="more"]');
-            const indicator = slot.querySelector('[data-mobile-indicator]');
-            if (!indicator) return false;
-            const a = slot.getBoundingClientRect(), b = indicator.getBoundingClientRect();
-            return Math.abs(a.left - b.left) <= 2 && Math.abs(a.right - b.right) <= 2;
-        }"""
-    )
+    # Opening More leaves the indicator on the route's slot; only a new choice moves it.
     expect(page.locator(INDICATOR)).to_have_count(1)
+    expect(page.locator(f'[data-mobile-slot="my-issues"] {INDICATOR}')).to_have_count(1)
     # Pointer opens focus the current destination too.
     expect(menu.get_by_role("link", name="My Issues", exact=True)).to_be_focused()
     verify_expansion(page, height)
