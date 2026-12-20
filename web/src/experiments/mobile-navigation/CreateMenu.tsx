@@ -22,7 +22,7 @@ interface CreateMenuProps {
 /**
  * The Create button opens a compact menu in place of the bottom chrome, as in
  * the reference (and Apple's guidance for a menu from a bottom button): the
- * menu grows from the button's corner while the bar and button fade away.
+ * button itself grows into the menu while the bar zooms out and blurs away.
  */
 export function CreateMenu({ open, onOpenChange }: CreateMenuProps) {
   const container = usePortalContainer();
@@ -45,9 +45,13 @@ export function CreateMenu({ open, onOpenChange }: CreateMenuProps) {
           side="top"
           align="end"
           sideOffset={-60}
-          className="mobile-lab-create-positioner"
+          className="mobile-lab-create-positioner mobile-lab-morph-positioner"
         >
-          <Menu.Popup className="mobile-lab-create-menu" aria-label="Create">
+          <Menu.Popup
+            className="mobile-lab-create-menu mobile-lab-morph mobile-lab-stagger"
+            data-morph="bottom-end"
+            aria-label="Create"
+          >
             <Menu.Item className="mobile-lab-create-item">
               <primaryAction.icon aria-hidden="true" />
               <span>{primaryAction.label}</span>

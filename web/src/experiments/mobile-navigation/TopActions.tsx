@@ -58,10 +58,14 @@ function TopActionMenu({ action }: { action: TopAction }) {
         <Menu.Positioner
           side="bottom"
           align="end"
-          sideOffset={8}
-          className="mobile-lab-menu-positioner"
+          // A negative offset lays the menu over its button, anchored at the top-right corner.
+          sideOffset={-40}
+          className="mobile-lab-menu-positioner mobile-lab-morph-positioner"
         >
-          <Menu.Popup className="mobile-lab-menu">
+          <Menu.Popup
+            className="mobile-lab-menu mobile-lab-top-menu mobile-lab-morph mobile-lab-stagger"
+            data-morph="top-end"
+          >
             {action.items.map((item) => (
               <Menu.Item key={item} className="mobile-lab-menu-link">
                 <span>{item}</span>
