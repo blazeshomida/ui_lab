@@ -17,16 +17,21 @@ INDICATOR = "[data-mobile-indicator]"
 # Capture CSS-space geometry directly on animation frames. The clipped viewport
 # must not scroll when Base UI focuses the popup during its translated entry.
 CAPTURE = """() => {
+    // Sample for 530ms from the sheet's first frame; a sheet opened from the More
+    // header appears only once the bar has folded back, so wait up to 1.5s for it.
     window.__mobileFrames = [];
+    window.__mobileDone = false;
     const started = performance.now();
+    let appeared = null;
     function sample(now) {
         const sheet = document.querySelector('[data-mobile-sheet]');
         if (sheet) {
+            if (appeared === null) appeared = now;
             const rect = sheet.getBoundingClientRect();
             const style = getComputedStyle(sheet);
             const viewport = sheet.closest('.mobile-lab-sheet-viewport');
             window.__mobileFrames.push({
-                time: now - started, top: rect.top, bottom: rect.bottom,
+                time: now - appeared, top: rect.top, bottom: rect.bottom,
                 height: rect.height, transform: style.transform,
                 translateY: style.transform === 'none' ? 0 :
                     new DOMMatrixReadOnly(style.transform).m42,
@@ -34,7 +39,10 @@ CAPTURE = """() => {
                 contentScroll: sheet.querySelector('.mobile-lab-sheet-content').scrollTop
             });
         }
-        if (now - started < 530) requestAnimationFrame(sample);
+        const elapsed = appeared === null ? now - started : now - appeared;
+        const limit = appeared === null ? 1500 : 530;
+        if (elapsed < limit) requestAnimationFrame(sample);
+        else window.__mobileDone = true;
     }
     requestAnimationFrame(sample);
 }"""
@@ -83,7 +91,8 @@ def capture(page: Page, action: Callable[[], None]) -> list:
     page.evaluate(CAPTURE)
     action()
     # Coverage is based on all rAF samples, not a single screenshot or sleep.
-    page.wait_for_timeout(570)
+    page.wait_for_function("() => window.__mobileDone", timeout=3000)
+    page.wait_for_timeout(40)
     return page.evaluate("window.__mobileFrames")
 
 
@@ -104,10 +113,17 @@ def motion_frames(frames: list, direction: str, resting_top: float, height: floa
         assert all(b >= a - 2 for a, b in zip(offsets, offsets[1:])), frames
 
 
-def verify_sheet(page: Page, trigger: Locator, variant: str, label: str, width: int, height: int) -> None:
-    # Playwright scrolls a trigger into view before clicking; do it first so the
-    # baseline reflects the scroll position the sheet must preserve.
-    trigger.evaluate("(el) => el.scrollIntoView({ block: 'center' })")
+def verify_sheet(
+    page: Page, trigger: Locator, variant: str, label: str, width: int, height: int,
+    opener: Callable[[], None] | None = None, returns_to: Locator | None = None,
+) -> None:
+    focus_target = returns_to or trigger
+    if opener is None:
+        # Playwright scrolls a trigger into view before clicking; do it first so the
+        # baseline reflects the scroll position the sheet must preserve.
+        trigger.evaluate("(el) => el.scrollIntoView({ block: 'center' })")
+    else:
+        opener()
     start_scroll = page.evaluate("scrollY")
     enter = capture(page, trigger.click)
     sheet = page.locator(SHEET)
@@ -119,6 +135,15 @@ def verify_sheet(page: Page, trigger: Locator, variant: str, label: str, width: 
     assert abs(rect["y"] + rect["height"] - height) <= 2, rect
     assert abs(rect["width"] - width) <= 2, rect
     assert sheet.evaluate("(el) => el.scrollWidth <= el.clientWidth")
+    # The reference grabber bar sits centred above the header.
+    grabber = sheet.locator("[data-mobile-grabber]")
+    expect(grabber).to_have_count(1)
+    expect(grabber).to_have_attribute("aria-hidden", "true")
+    grab = grabber.bounding_box()
+    assert grab and abs(grab["width"] - 36) <= 1 and abs(grab["height"] - 5) <= 1, grab
+    assert abs(grab["x"] + grab["width"] / 2 - (rect["x"] + rect["width"] / 2)) <= 1, (grab, rect)
+    title = sheet.locator(".mobile-lab-sheet-header").bounding_box()
+    assert title and grab["y"] + grab["height"] <= title["y"] + 2, (grab, title)
     if variant == "full":
         assert abs(rect["height"] - height) <= 2, rect
     else:
@@ -138,7 +163,7 @@ def verify_sheet(page: Page, trigger: Locator, variant: str, label: str, width: 
     sheet.focus()
     exit_frames = capture(page, lambda: page.keyboard.press("Escape"))
     expect(sheet).to_have_count(0)
-    expect(trigger).to_be_focused()
+    expect(focus_target).to_be_focused()
     assert abs(page.evaluate("scrollY") - start_scroll) <= 2
     motion_frames(exit_frames, "exit", rect["y"], rect["height"], start_scroll)
     evidence(page, f"{width}x{height}-{label}-exit", exit_frames)
@@ -340,11 +365,12 @@ def verify(page: Page, width: int, height: int) -> None:
     verify_more_sheets(page, more)
     verify_settings(page)
 
-    full = page.get_by_role("button", name="Full-screen sheet")
-    verify_sheet(page, full, "full", "full", width, height)
+    expect(page.get_by_text("Presentation examples")).to_have_count(0)
+    customize = page.get_by_role("button", name="Customize tabs")
+    verify_sheet(page, customize, "full", "customize", width, height, opener=more.click, returns_to=more)
 
-    partial = page.get_by_role("button", name="Partial-height sheet")
-    verify_sheet(page, partial, "partial", "partial", width, height)
+    partial = page.get_by_role("button", name="Workspace: Fieldnotes")
+    verify_sheet(page, partial, "partial", "workspace", width, height)
     partial.click()
     expect(page.locator(SHEET)).to_have_count(1)
     page.keyboard.press("Escape")
@@ -359,21 +385,6 @@ def verify(page: Page, width: int, height: int) -> None:
     expect(page.locator(SHEET)).to_have_count(0)
     expect(partial).to_be_focused()
 
-    long = page.get_by_role("button", name="Long partial sheet")
-    long.click()
-    expect(page.locator(SHEET)).to_be_visible()
-    page.wait_for_timeout(320)
-    content = page.locator(".mobile-lab-sheet-content")
-    assert content.evaluate("(el) => el.scrollHeight > el.clientHeight")
-    content.evaluate("(el) => el.scrollTop = el.scrollHeight")
-    assert content.evaluate("(el) => el.scrollTop > 0")
-    close = page.get_by_role("button", name="Close sheet")
-    expect(close).to_be_in_viewport()
-    evidence(page, f"{width}x{height}-long")
-    close.click()
-    expect(page.locator(SHEET)).to_have_count(0)
-    expect(long).to_be_focused()
-
     bar_link(page, "Inbox").click()
     heading(page, "Inbox")
     page.evaluate("scrollTo(0, document.documentElement.scrollHeight)")
@@ -382,31 +393,130 @@ def verify(page: Page, width: int, height: int) -> None:
     assert last and chrome and last["y"] + last["height"] <= chrome["y"], (last, chrome)
     page.evaluate("scrollTo(0, 180)")
     assert page.evaluate("scrollY") > 0
+    verify_create_menu(page, more, width, height)
+    verify_top_actions(page, width, height)
+    print(f"{width}x{height}: routes, history, overflow, More sheets, Settings pages, keyboard, Create menu, top actions, interrupted entry and focus passed", flush=True)
+
+
+
+CREATE_MENU = '[role="menu"][aria-label="Create"]'
+
+
+def verify_create_menu(page: Page, more: Locator, width: int, height: int) -> None:
+    """Create opens a compact menu at its own corner and the bottom chrome steps aside."""
     create = page.get_by_role("button", name="Create")
-    verify_sheet(page, create, "partial", "create", width, height)
-    active(page, "inbox")
-    no_overflow(page)
-    # Escape during entry; immediately reopen when the first exit completes.
+    menu = page.locator(CREATE_MENU)
+    chrome = page.locator(".mobile-lab-chrome")
+    resting = create.bounding_box()
+    assert resting
+    start_scroll = page.evaluate("scrollY")
+    create.click()
+    expect(menu).to_be_visible()
+    expect(page.locator(SHEET)).to_have_count(0)
+    expect(chrome).to_have_attribute("data-create-open", "true")
+    expect(menu.get_by_role("menuitem")).to_have_count(4)
+    expect(menu.get_by_role("separator")).to_have_count(1)
+    labels = menu.get_by_role("menuitem").all_inner_texts()
+    assert labels == ["Quick capture", "Note", "Draft", "Collection"], labels
+    page.wait_for_timeout(350)
+    box = menu.bounding_box()
+    assert box
+    # Anchored at the button's bottom-right corner, inside the viewport.
+    assert abs(box["x"] + box["width"] - (resting["x"] + resting["width"])) <= 2, (box, resting)
+    assert abs(box["y"] + box["height"] - (resting["y"] + resting["height"])) <= 2, (box, resting)
+    assert box["x"] >= 0 and box["y"] >= 0, box
+    # The bar and the Create button fade out and stop taking taps.
+    for selector in [".mobile-lab-chrome > .mobile-lab-bar", ".mobile-lab-chrome > .mobile-lab-create"]:
+        style = page.locator(selector).evaluate("(el) => [getComputedStyle(el).opacity, getComputedStyle(el).pointerEvents]")
+        assert style == ["0", "none"], (selector, style)
+    assert abs(page.evaluate("scrollY") - start_scroll) <= 2
+    evidence(page, f"{width}x{height}-create-menu")
+    # Menu keyboard: arrows move through items, Escape returns focus to Create.
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("ArrowDown")
+    expect(menu.get_by_role("menuitem", name="Note")).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(menu).to_have_count(0)
+    expect(create).to_be_focused()
+    expect(chrome).to_have_attribute("data-create-open", "false")
+    # Escape during entry, then reopen at once.
     for _ in range(2):
         create.click()
-        expect(page.locator(SHEET)).to_have_count(1)
+        expect(menu).to_be_attached()
         page.keyboard.press("Escape")
-        page.keyboard.press("Escape")
-        expect(page.locator(SHEET)).to_have_count(0)
+        expect(menu).to_have_count(0)
+        expect(chrome).to_have_attribute("data-create-open", "false")
         expect(create).to_be_focused()
-    # Reopen overflow then press Create; no overlapping popover and dialog.
+    # Opening Create while More is open closes More first.
     more.click()
-    expect(search).to_be_visible()
+    expect(page.get_by_label("All destinations")).to_be_visible()
     create.click()
-    expect(search).to_have_count(0)
-    expect(page.locator(SHEET)).to_be_visible()
-    # A mock create action dismisses the sheet without changing the route.
-    page.get_by_role("button", name="New note").click()
-    expect(page.locator(SHEET)).to_have_count(0)
+    expect(page.locator(".mobile-lab-expanded")).to_have_attribute("aria-hidden", "true")
+    expect(menu).to_be_visible()
+    # A mock action closes the menu without changing the route.
+    menu.get_by_role("menuitem", name="Draft").click()
+    expect(menu).to_have_count(0)
     expect(create).to_be_focused()
     active(page, "inbox")
-    print(f"{width}x{height}: routes, history, overflow, More sheets, Settings pages, keyboard, long content, interrupted entry and focus passed", flush=True)
+    heading(page, "Inbox")
+    expect(chrome).to_have_attribute("data-create-open", "false")
+    no_overflow(page)
+    print(f"{width}x{height} Create menu: anchored at the button corner, chrome hidden, keyboard, More handoff and mock action passed", flush=True)
 
+
+TOP_ACTIONS = {
+    "": ("Inbox", ["Filter", "More actions"]),
+    "/reviews": ("Reviews", ["Filter"]),
+    "/my-issues": ("My Issues", ["Display options", "More actions"]),
+    "/teams": ("Teams", ["More actions"]),
+    "/favorites": ("Favorites", []),
+    "/search": ("Search", []),
+    "/settings": ("Settings", []),
+}
+
+
+def verify_top_actions(page: Page, width: int, height: int) -> None:
+    """Pages carry their own top actions in one capsule, smaller than the bottom bar."""
+    for suffix, (label, actions) in TOP_ACTIONS.items():
+        page.goto(BASE + ROUTE + suffix)
+        heading(page, label)
+        capsule = page.locator(".mobile-lab-top-actions")
+        if not actions:
+            expect(capsule).to_have_count(0)
+            continue
+        expect(capsule).to_have_count(1)
+        expect(capsule).to_have_attribute("role", "toolbar")
+        expect(capsule).to_have_accessible_name(f"{label} actions")
+        names = capsule.locator(".mobile-lab-top-action").evaluate_all("(els) => els.map((el) => el.getAttribute('aria-label'))")
+        assert names == actions, (label, names)
+        geometry = page.evaluate("""() => {
+            const box = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, right: r.right, height: r.height }; };
+            return { capsule: box('.mobile-lab-top-actions'), bar: box('.mobile-lab-bar'), title: box('.mobile-lab-toolbar h1'), toolbar: box('.mobile-lab-toolbar') };
+        }""")
+        capsule_box, bar = geometry["capsule"], geometry["bar"]
+        assert capsule_box["height"] < bar["height"] - 8, geometry
+        assert abs(capsule_box["right"] - geometry["toolbar"]["right"]) <= 1, geometry
+    # One action opens its own menu; Escape returns focus to it.
+    page.goto(BASE + ROUTE)
+    heading(page, "Inbox")
+    filter_button = page.get_by_role("button", name="Filter")
+    filter_button.click()
+    popup = page.locator(".mobile-lab-menu")
+    expect(popup).to_be_visible()
+    expect(popup.get_by_role("menuitem").first).to_be_visible()
+    page.wait_for_timeout(250)
+    evidence(page, f"{width}x{height}-top-action-menu")
+    page.keyboard.press("Escape")
+    expect(popup).to_have_count(0)
+    expect(filter_button).to_be_focused()
+    # A nested page leads with a back button and has no capsule of its own.
+    page.goto(BASE + ROUTE + "/settings/tabs")
+    heading(page, "Customize tabs")
+    back = page.get_by_role("link", name="Back to Settings")
+    expect(back).to_be_visible()
+    assert "mobile-lab-glass" in (back.get_attribute("class") or "")
+    expect(page.locator(".mobile-lab-top-actions")).to_have_count(0)
+    print(f"{width}x{height} Top actions: per-page capsules smaller than the bar, menus, and nested back button passed", flush=True)
 
 
 def verify_indicator_motion(page: Page) -> None:
@@ -448,25 +558,45 @@ def verify_safe_area(page: Page) -> None:
     assert abs(chrome["x"] - 12) <= 2
     assert abs(chrome["x"] + chrome["width"] - (390 - 20)) <= 2
     assert abs(chrome["y"] + chrome["height"] - (844 - 34 - 12)) <= 2
-    for name in ["Partial-height sheet", "Full-screen sheet", "Create"]:
+    more = page.locator('[data-mobile-slot="more"]')
+    for name in ["Workspace: Fieldnotes", "Customize tabs"]:
+        if name == "Customize tabs":
+            more.click()
         page.get_by_role("button", name=name).click()
         sheet = page.locator(SHEET)
         expect(sheet).to_be_visible()
-        page.wait_for_timeout(320)
+        page.wait_for_timeout(450)
         assert sheet.evaluate("(el) => getComputedStyle(el).paddingBottom") == "34px"
         assert sheet.evaluate("(el) => getComputedStyle(el).paddingRight") == "20px"
-        if name == "Full-screen sheet":
+        if name == "Customize tabs":
             assert sheet.evaluate("(el) => getComputedStyle(el).paddingTop") == "24px"
+            grab = sheet.locator("[data-mobile-grabber]").bounding_box()
+            assert grab and abs(grab["y"] - 13) <= 1, grab
         page.keyboard.press("Escape")
         expect(sheet).to_have_count(0)
+    create = page.get_by_role("button", name="Create")
+    resting = create.bounding_box()
+    create.click()
+    menu = page.locator(CREATE_MENU)
+    expect(menu).to_be_visible()
+    page.wait_for_timeout(350)
+    box = menu.bounding_box()
+    assert resting and box
+    assert abs(box["y"] + box["height"] - (resting["y"] + resting["height"])) <= 2, (box, resting)
+    assert box["x"] + box["width"] <= 390 - 20 + 1, box
+    page.keyboard.press("Escape")
+    expect(menu).to_have_count(0)
     no_overflow(page)
-    print("Emulated asymmetric safe-area insets passed for chrome and sheets", flush=True)
+    print("Emulated asymmetric safe-area insets passed for chrome, sheets, grabber and the Create menu", flush=True)
 
 
 def verify_reduced(page: Page) -> None:
     page.goto(BASE + ROUTE + "/settings")
     heading(page, "Settings")
-    for name in ["Partial-height sheet", "Full-screen sheet", "Create"]:
+    more = page.locator('[data-mobile-slot="more"]')
+    for name in ["Workspace: Fieldnotes", "Customize tabs"]:
+        if name == "Customize tabs":
+            more.click()
         trigger = page.get_by_role("button", name=name)
         trigger.click()
         sheet = page.locator(SHEET)
@@ -475,7 +605,16 @@ def verify_reduced(page: Page) -> None:
         expect(sheet).to_be_focused()
         page.keyboard.press("Escape")
         expect(sheet).to_have_count(0)
-        expect(trigger).to_be_focused()
+        expect(more if name == "Customize tabs" else trigger).to_be_focused()
+    create = page.get_by_role("button", name="Create")
+    create.click()
+    menu = page.locator(CREATE_MENU)
+    expect(menu).to_be_visible()
+    durations = menu.evaluate("(el) => getComputedStyle(el).transitionDuration")
+    assert set(d.strip() for d in durations.split(",")) == {"0s"}, durations
+    assert set(d.strip() for d in create.evaluate("(el) => getComputedStyle(el).transitionDuration").split(",")) == {"0s"}
+    page.keyboard.press("Escape")
+    expect(create).to_be_focused()
     bar_link(page, "Inbox").click()
     active(page, "inbox")
     no_overflow(page)
@@ -485,7 +624,7 @@ def verify_reduced(page: Page) -> None:
     settled = settle_bar(page)["bar"]["height"]
     assert first > 200 and abs(first - settled) <= 1, (first, settled)
     page.keyboard.press("Escape")
-    print("Reduced motion: sheets have zero CSS duration, the bar expands instantly, indicator settles, focus restored", flush=True)
+    print("Reduced motion: sheets and the Create menu have zero CSS duration, the bar expands instantly, indicator settles, focus restored", flush=True)
 
 
 # Resolve each surface's colour, composited over the page, to a 0-255 grey level.
@@ -570,12 +709,13 @@ def verify_appearance(page: Page) -> None:
         page.keyboard.press("Escape")
         expect(sheet).to_have_count(0)
         page.get_by_role("button", name="Create").click()
-        expect(sheet).to_be_visible()
-        assert sheet.evaluate("(el) => !!el.closest('.mobile-lab-theme')")
+        create_menu = page.locator(CREATE_MENU)
+        expect(create_menu).to_be_visible()
+        assert create_menu.evaluate("(el) => !!el.closest('.mobile-lab-theme')")
         page.wait_for_timeout(400)
-        evidence(page, f"390x844-{mode}-create")
+        evidence(page, f"390x844-{mode}-create-menu")
         page.keyboard.press("Escape")
-        expect(sheet).to_have_count(0)
+        expect(create_menu).to_have_count(0)
         if mode == "light":
             page.goto(BASE + ROUTE + "/settings")
             heading(page, "Settings")
@@ -583,12 +723,21 @@ def verify_appearance(page: Page) -> None:
             more.click()
             page.get_by_role("link", name="Settings", exact=True).click()
             heading(page, "Settings")
-        page.get_by_role("button", name="Full-screen sheet").click()
-        expect(sheet).to_be_visible()
-        page.wait_for_timeout(450)
-        evidence(page, f"390x844-{mode}-full")
+        evidence(page, f"390x844-{mode}-settings")
+        page.get_by_role("link", name="Customize tabs").click()
+        heading(page, "Customize tabs")
+        page.get_by_role("button", name="About Pinned").click()
+        expect(page.locator(".mobile-lab-hint-popup")).to_be_visible()
+        page.wait_for_timeout(250)
+        evidence(page, f"390x844-{mode}-customize-page")
         page.keyboard.press("Escape")
-        expect(sheet).to_have_count(0)
+        bar_link(page, "Inbox").click()
+        heading(page, "Inbox")
+        page.get_by_role("button", name="Filter").click()
+        expect(page.locator(".mobile-lab-menu")).to_be_visible()
+        page.wait_for_timeout(250)
+        evidence(page, f"390x844-{mode}-top-actions")
+        page.keyboard.press("Escape")
     assert surfaces["light"] != surfaces["dark"], surfaces
     print("Appearance: light default, Display menu dark reaches overflow and sheets", flush=True)
 
@@ -658,9 +807,24 @@ def verify_customization(page: Page) -> None:
     heading(page, "Customize tabs")
     assert bar_ids(page) == ["inbox", "reviews", "my-issues", "more"], bar_ids(page)
     expect(page.get_by_role("heading", name="Pinned")).to_be_visible()
-    # "Other" sits after the third row inside the same list.
+    # "More" sits after the third row inside the same list.
     after_third = page.locator('[data-section="visible"]').nth(2).evaluate("(el) => el.nextElementSibling?.dataset.listBreak")
-    assert after_third == "other", after_third
+    assert after_third == "more", after_third
+    expect(page.locator('[data-list-break="more"]')).to_have_text("More")
+    expect(page.get_by_text("Other", exact=True)).to_have_count(0)
+    # Help lives in a description at the top and an info popover per section.
+    expect(page.locator(".mobile-lab-list-description")).to_contain_text("The top 3 destinations are pinned to the tab bar")
+    expect(page.locator(".mobile-lab-section-hint")).to_have_count(0)
+    expect(page.locator(".mobile-lab-list-note")).to_have_count(0)
+    for section in ["Pinned", "More", "Hidden"]:
+        info = page.get_by_role("button", name=f"About {section}")
+        info.click()
+        hint = page.locator(".mobile-lab-hint-popup")
+        expect(hint).to_be_visible()
+        assert hint.inner_text().strip(), section
+        page.keyboard.press("Escape")
+        expect(hint).to_have_count(0)
+        expect(info).to_be_focused()
     expect(page.locator('[data-in-bar="true"]')).to_have_count(3)
     expect(page.get_by_role("button", name="Pin Favorites")).to_have_count(0)
 
@@ -672,7 +836,7 @@ def verify_customization(page: Page) -> None:
     expect(page.get_by_text("My Issues moved to position 2, in the tab bar")).to_be_attached()
     page.wait_for_function("() => document.querySelectorAll('.mobile-lab-bar [data-mobile-slot]')[1]?.dataset.mobileSlot === 'my-issues'")
 
-    # Keyboard across the boundary: Favorites moves up into Pinned, Reviews drops to Other.
+    # Keyboard across the boundary: Favorites moves up into Pinned, Reviews drops to More.
     page.locator('[data-customize-row="favorites"] .mobile-lab-grip').focus()
     page.keyboard.press("ArrowUp")
     expect(page.get_by_text("Favorites moved to position 3, in the tab bar")).to_be_attached()
@@ -693,7 +857,7 @@ def verify_customization(page: Page) -> None:
     page.keyboard.press("Escape")
     expect(sheet).to_have_count(0)
 
-    # Pointer drag by the grip across the Other label: Search moves into Pinned.
+    # Pointer drag by the grip across the More label: Search moves into Pinned.
     source = page.locator('[data-customize-row="search"] .mobile-lab-grip').bounding_box()
     target = page.locator('[data-customize-row="my-issues"]').bounding_box()
     assert source and target
@@ -734,8 +898,8 @@ def verify_customization(page: Page) -> None:
     assert visible_order(page) == ["inbox", "search", "my-issues"], visible_order(page)
     expect(page.get_by_role("button", name="Hide Inbox")).to_be_disabled()
     assert bar_ids(page) == ["inbox", "search", "my-issues", "more"], bar_ids(page)
-    expect(page.get_by_text("No other destinations")).to_be_visible()
-    expect(page.get_by_text("keep at least 3 visible")).to_be_visible()
+    expect(page.get_by_text("Nothing in More")).to_be_visible()
+    expect(page.locator(".mobile-lab-list-note")).to_have_text("The tab bar always shows 3, so keep at least 3 visible.")
     verify_bar_fit(page, 4)
     evidence(page, "390x844-customize-floor")
 
@@ -785,13 +949,13 @@ def verify_customization(page: Page) -> None:
     expect(page.locator('[data-floor-blocked="true"]')).to_have_text("The tab bar always shows 3, so keep at least 3 visible.")
     assert bar_ids(page) == ["inbox", "reviews", "my-issues", "more"], bar_ids(page)
     # Empty sections are dashed shadcn Empty blocks that also take drops.
-    other_empty = page.locator('[data-empty-section="other"] [data-slot="empty"]')
-    expect(other_empty).to_be_visible()
-    assert other_empty.evaluate("(el) => getComputedStyle(el).borderTopStyle") == "dashed"
-    evidence(page, "390x844-customize-empty-other")
-    drag_grip(page, "favorites", '[data-empty-section="other"]', 0)
+    more_empty = page.locator('[data-empty-section="more"] [data-slot="empty"]')
+    expect(more_empty).to_be_visible()
+    assert more_empty.evaluate("(el) => getComputedStyle(el).borderTopStyle") == "dashed"
+    evidence(page, "390x844-customize-empty-more")
+    drag_grip(page, "favorites", '[data-empty-section="more"]', 0)
     assert visible_order(page) == ["inbox", "reviews", "my-issues", "favorites"], visible_order(page)
-    expect(page.locator('[data-empty-section="other"]')).to_have_count(0)
+    expect(page.locator('[data-empty-section="more"]')).to_have_count(0)
     page.get_by_role("button", name="Reset tabs").click()
     expect(page.get_by_text("No hidden items")).to_be_visible()
     assert page.locator('[data-empty-section="hidden"] [data-slot="empty"]').evaluate("(el) => getComputedStyle(el).borderTopStyle") == "dashed"
@@ -803,7 +967,7 @@ def verify_customization(page: Page) -> None:
         }))"""
     )
     assert separators and all(s["border"] == "0px" and s["line"] == "1px" for s in separators), separators
-    print("Customization: always three bar tabs from one ordered list (Pinned is the top three), keyboard and pointer moves across Other, hidden section with a three-visible floor, drag and arrow keys in and out of Hidden, dashed Empty sections that take drops, inset row separators, shared sheet and page state, reset passed", flush=True)
+    print("Customization: always three bar tabs from one ordered list (Pinned is the top three), More label, description and section info popovers, keyboard and pointer moves across More, hidden section with a three-visible floor, drag and arrow keys in and out of Hidden, dashed Empty sections that take drops, inset row separators, shared sheet and page state, reset passed", flush=True)
 
 
 def main() -> None:
