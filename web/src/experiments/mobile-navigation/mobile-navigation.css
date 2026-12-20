@@ -574,10 +574,7 @@ button.mobile-lab-row:disabled {
 .mobile-lab-hint-popup {
   max-width: min(260px, var(--available-width));
   padding: 10px 12px;
-  border: 1px solid var(--border);
   border-radius: 14px;
-  background: var(--popover);
-  color: var(--popover-foreground);
   box-shadow: 0 10px 30px rgb(0 0 0 / 18%);
   font-size: 13px;
   line-height: 1.4;
@@ -1082,7 +1079,7 @@ li[data-customize-row] {
 
 .mobile-lab-workspace-button:hover,
 .mobile-lab-expanded-icon:hover {
-  background: var(--accent);
+  background: var(--mobile-highlight);
 }
 
 .mobile-lab-workspace-button:focus-visible,
@@ -1100,10 +1097,7 @@ li[data-customize-row] {
 .mobile-lab-menu {
   width: 200px;
   padding: 6px;
-  border: 1px solid var(--border);
   border-radius: 20px;
-  background: var(--popover);
-  color: var(--popover-foreground);
   box-shadow: 0 10px 40px rgb(0 0 0 / 20%);
   outline: none;
 }
@@ -1116,7 +1110,36 @@ li[data-customize-row] {
 }
 
 .mobile-lab-menu .mobile-lab-menu-link[data-highlighted] {
-  background: var(--accent);
+  background: var(--mobile-highlight);
+}
+
+/*
+ * Every other floating surface (the Display menu, section hints): the same
+ * translucent glass, growing out of Base UI's anchor point (--transform-origin)
+ * on the action menus' spring and fading quickly on the way out.
+ */
+.mobile-lab-floating {
+  border: 1px solid var(--border);
+  background: var(--mobile-glass);
+  -webkit-backdrop-filter: var(--mobile-glass-filter);
+  backdrop-filter: var(--mobile-glass-filter);
+  color: var(--popover-foreground);
+  transform-origin: var(--transform-origin);
+  transition:
+    scale 750ms var(--mobile-corner-spring),
+    opacity 160ms ease-out;
+}
+
+.mobile-lab-floating[data-starting-style],
+.mobile-lab-floating[data-ending-style] {
+  scale: 0.5;
+  opacity: 0;
+}
+
+.mobile-lab-floating[data-ending-style] {
+  transition:
+    scale 180ms cubic-bezier(0.4, 0, 1, 1),
+    opacity 140ms ease-in;
 }
 
 .mobile-lab-menu-link {
@@ -1136,7 +1159,7 @@ li[data-customize-row] {
 
 .mobile-lab-menu-link:hover,
 .mobile-lab-menu-link[aria-current="page"] {
-  background: var(--accent);
+  background: var(--mobile-highlight);
 }
 
 /* Sheets */
@@ -1304,6 +1327,17 @@ li[data-customize-row] {
   .mobile-lab-theme .mobile-lab-bar-frame,
   .mobile-lab-theme .mobile-lab-create {
     transition-duration: 0ms;
+  }
+
+  /* Floating surfaces only fade. */
+  .mobile-lab-theme .mobile-lab-floating,
+  .mobile-lab-theme .mobile-lab-floating[data-ending-style] {
+    transition: opacity 150ms ease;
+  }
+
+  .mobile-lab-theme .mobile-lab-floating[data-starting-style],
+  .mobile-lab-theme .mobile-lab-floating[data-ending-style] {
+    scale: 1;
   }
 
   /* Menus that grow out of a source only fade (MorphMenuPopup); rows appear with them. */
