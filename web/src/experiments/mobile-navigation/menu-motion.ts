@@ -3,9 +3,11 @@ import type { Transition, ValueTransition } from "motion/react";
 /**
  * One motion configuration for every menu that grows out of the chrome: the
  * More menu out of the tab bar, the Create menu out of its button and the top
- * action menus out of their capsule. Each surface pinches in first, holds
- * narrow while it starts to rise, then springs past its height and settles,
- * following Linear's recording. Keeping the numbers here stops them drifting.
+ * action menus out of their capsule. All of them spring a little past their
+ * open size and settle on the same spring, with the same blur and row stagger.
+ * The More surface first pinches toward the bar's centre (Linear's recording);
+ * the action menus grow straight out of their anchor corner. Keeping the
+ * numbers here stops them drifting apart.
  */
 
 /** A slightly bouncy spring: the surface rises about 6% past its height and settles in about half a second. */
@@ -27,6 +29,8 @@ export const pinchTransition: ValueTransition = {
 };
 /** Height and corner radius: spring past the open size and settle. */
 export const riseTransition: ValueTransition = { ...growSpring, delay: growDelay };
+/** Action menus: width, height and radius grow out of the anchor corner at once, on the same spring. */
+export const cornerGrowTransition: ValueTransition = { ...growSpring };
 
 export const surfaceOpen: Transition = {
   width: pinchTransition,

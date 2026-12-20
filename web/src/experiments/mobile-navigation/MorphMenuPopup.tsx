@@ -9,11 +9,8 @@ import {
   contentIn,
   contentOut,
   contentShown,
-  pinchHoldShare,
-  pinchShare,
-  pinchTransition,
+  cornerGrowTransition,
   reducedFade,
-  riseTransition,
   surfaceFold,
 } from "./menu-motion";
 
@@ -32,9 +29,9 @@ interface MorphMenuPopupProps {
 const px = (value: number) => `${value}px`;
 
 /**
- * A Base UI menu popup that grows out of its source the way More grows out of
- * the tab bar, with the same motion from menu-motion.ts: the surface pinches,
- * then springs past its height and settles while the rows sharpen in turn.
+ * A Base UI menu popup that grows out of its source's corner on the More menu's
+ * spring from menu-motion.ts: the surface grows outward in width and height,
+ * passes its open size a little and settles while the rows sharpen in turn.
  *
  * The popup keeps the open size throughout, so Base UI positions it once. The
  * glass surface behind the rows is sized by three CSS variables that Motion
@@ -69,14 +66,14 @@ export function MorphMenuPopup({
       animate(
         popup,
         {
-          "--sw": [px(from.w), px(from.w * pinchShare), px(from.w * pinchHoldShare), px(to.w)],
+          "--sw": [px(from.w), px(to.w)],
           "--sh": [px(from.h), px(to.h)],
           "--sr": [px(from.h / 2), px(radius)],
         },
         {
-          "--sw": pinchTransition,
-          "--sh": riseTransition,
-          "--sr": riseTransition,
+          "--sw": cornerGrowTransition,
+          "--sh": cornerGrowTransition,
+          "--sr": cornerGrowTransition,
         },
       );
       animate(content, { ...contentShown }, contentIn);
