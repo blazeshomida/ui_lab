@@ -2,13 +2,14 @@ import type { DestinationId } from "./destinations";
 import type { ListEntry, NavigationPreferences } from "./navigation-preferences";
 import type { KeyboardEvent, PointerEvent } from "react";
 
-import { Eye, EyeOff, GripVertical } from "lucide-react";
+import { Popover } from "@base-ui/react/popover";
+import { Eye, EyeOff, GripVertical, Info } from "lucide-react";
 import { motion, MotionConfig, Reorder, useDragControls } from "motion/react";
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 
-import { useNavigationPreferences } from "./experiment-context";
+import { useNavigationPreferences, usePortalContainer } from "./experiment-context";
 import {
   barSize,
   canHide,
@@ -118,10 +119,49 @@ function CustomizeRow({
  * The label between the pinned rows and the rest of the same list. It is not
  * a reorder item, so it stays after the third row while rows move past it.
  */
-function OtherLabel() {
+/** Copy shared by the visible description and each section's info hint. */
+export const customizeDescription = `The top ${barSize} destinations are pinned to the tab bar and the rest are in More. Drag a row to reorder it, or into Hidden to hide it.`;
+
+const sectionHints = {
+  pinned: `Pinned destinations fill the tab bar in this order. It always shows ${barSize}.`,
+  more: "More lists these after your pinned tabs. Drag one above the line to pin it.",
+  hidden:
+    "Hidden destinations stay out of the tab bar and More. Customize stays in the More header.",
+} as const;
+
+/** A small info button on a section label; tapping it shows the section's hint. */
+function SectionInfo({ section, label }: { section: keyof typeof sectionHints; label: string }) {
+  const container = usePortalContainer();
   return (
-    <motion.li layout="position" className="mobile-lab-list-break" data-list-break="other">
-      <span>Other</span>
+    <Popover.Root>
+      <Popover.Trigger
+        className="mobile-lab-section-info"
+        aria-label={`About ${label}`}
+        data-section-info={section}
+      >
+        <Info aria-hidden="true" />
+      </Popover.Trigger>
+      <Popover.Portal container={container}>
+        <Popover.Positioner
+          side="top"
+          align="start"
+          sideOffset={6}
+          className="mobile-lab-menu-positioner"
+        >
+          <Popover.Popup className="mobile-lab-hint-popup">
+            <Popover.Description>{sectionHints[section]}</Popover.Description>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
+function MoreLabel() {
+  return (
+    <motion.li layout="position" className="mobile-lab-list-break" data-list-break="more">
+      <span>More</span>
+      <SectionInfo section="more" label="More" />
     </motion.li>
   );
 }
@@ -157,6 +197,7 @@ function HiddenLabel() {
       data-list-break="hidden"
     >
       <span>Hidden</span>
+      <SectionInfo section="hidden" label="Hidden" />
     </Reorder.Item>
   );
 }
@@ -173,7 +214,7 @@ function describeMove(next: NavigationPreferences, id: DestinationId) {
  * The one customization list, presented as a sheet from More and as a pushed
  * page from Settings. As in Linear, the bar always shows the first three
  * visible destinations: Pinned is simply the top of one ordered list, so
- * dragging a row across the Other label changes the bar, and dragging it
+ * dragging a row across the More label changes the bar, and dragging it
  * across the Hidden label hides or shows it.
  */
 export function DestinationOrderList() {
@@ -248,9 +289,18 @@ export function DestinationOrderList() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <h2 className="mobile-lab-section-label" id={pinnedLabelId}>
-        Pinned
-      </h2>
+      <p className="mobile-lab-list-description">{customizeDescription}</p>
+      {floorBlocked || !hideAllowed ? (
+        <p className="mobile-lab-list-note" data-floor-blocked={floorBlocked}>
+          The tab bar always shows {barSize}, so keep at least {barSize} visible.
+        </p>
+      ) : null}
+      <div className="mobile-lab-section-heading">
+        <h2 className="mobile-lab-section-label" id={pinnedLabelId}>
+          Pinned
+        </h2>
+        <SectionInfo section="pinned" label="Pinned" />
+      </div>
       <Reorder.Group
         axis="y"
         values={[...list]}
@@ -264,8 +314,8 @@ export function DestinationOrderList() {
               <Fragment key={entry}>
                 {preferences.visible.length === barSize ? (
                   <EmptySection
-                    section="other"
-                    title="No other destinations"
+                    section="more"
+                    title="Nothing in More"
                     hint="Drag a hidden row here to show it in More."
                   />
                 ) : null}
@@ -293,19 +343,11 @@ export function DestinationOrderList() {
                 onDragEnd={commitDrag}
                 register={register}
               />
-              {index === barSize - 1 && !hidden ? <OtherLabel /> : null}
+              {index === barSize - 1 && !hidden ? <MoreLabel /> : null}
             </Fragment>
           );
         })}
       </Reorder.Group>
-      <p className="mobile-lab-section-hint" data-floor-blocked={floorBlocked}>
-        {hideAllowed && !floorBlocked
-          ? `The top ${barSize} are pinned to the tab bar. Drag a row past Other to swap it out, or into Hidden to hide it.`
-          : `The tab bar always shows ${barSize}, so keep at least ${barSize} visible.`}
-      </p>
-      <p className="mobile-lab-section-hint">
-        Hidden destinations stay out of the bar and More. Customize stays in the More header.
-      </p>
       <button
         type="button"
         className="mobile-lab-reset"
