@@ -388,22 +388,72 @@ li[data-customize-row] {
   max-width: 420px;
   margin-inline: auto;
   display: flex;
-  align-items: center;
+  /* The bar grows upward into the menu; Create stays at the bottom beside it. */
+  align-items: flex-end;
   justify-content: center;
   gap: 8px;
 }
 
+/* Presses outside the expanded bar land here, under the chrome and over the page. */
+.mobile-lab-dismiss {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+}
+
 .mobile-lab-bar {
   --mobile-slot-width: 72px;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  /* Three tabs plus More, shrinking to fit narrow screens. */
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  /* Three tabs plus More, shrinking to fit narrow screens. The menu shares this width. */
   flex: 0 1 auto;
   width: calc(4 * var(--mobile-slot-width) + 10px);
   min-width: 0;
   height: 60px;
-  padding: 4px;
-  border-radius: 999px;
+  border-radius: 30px;
+}
+
+.mobile-lab-track {
+  position: absolute;
+  inset-inline: 4px;
+  bottom: 4px;
+  height: 50px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  transform-origin: 50% 100%;
+}
+
+.mobile-lab-expanded {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  outline: none;
+}
+
+.mobile-lab-expanded-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.mobile-lab-expanded-list {
+  flex: 1;
+  min-height: 0;
+  padding-top: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The current row uses the indicator's fill, which reads on the light glass. */
+.mobile-lab-expanded .mobile-lab-menu-link:hover,
+.mobile-lab-expanded .mobile-lab-menu-link[aria-current="page"] {
+  background: var(--mobile-indicator);
 }
 
 .mobile-lab-bar .mobile-lab-slot {
@@ -506,41 +556,14 @@ li[data-customize-row] {
   outline-offset: -2px;
 }
 
-/* Overflow menu */
-.mobile-lab-popover-positioner {
-  z-index: 30;
-}
-
-.mobile-lab-popover {
-  width: 270px;
-  max-width: var(--available-width);
-  max-height: min(var(--available-height, 65dvh), 520px);
-  overflow-y: auto;
-  padding: 6px;
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  background: var(--popover);
-  color: var(--popover-foreground);
-  box-shadow: 0 10px 40px rgb(0 0 0 / 20%);
-  outline: none;
-}
-
-.mobile-lab-popover-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0 0 6px;
-  padding: 0 0 6px;
-  border-bottom: 1px solid var(--border);
-}
-
+/* Expanded bar menu */
 .mobile-lab-workspace-button,
-.mobile-lab-popover-icon {
+.mobile-lab-expanded-icon {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: 40px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 999px;
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -557,28 +580,42 @@ li[data-customize-row] {
   color: var(--muted-foreground);
 }
 
-.mobile-lab-popover-icon {
+.mobile-lab-expanded-icon {
   justify-content: center;
-  width: 44px;
+  width: 40px;
 }
 
 .mobile-lab-workspace-button:hover,
-.mobile-lab-popover-icon:hover {
+.mobile-lab-expanded-icon:hover {
   background: var(--accent);
 }
 
 .mobile-lab-workspace-button:focus-visible,
-.mobile-lab-popover-icon:focus-visible,
+.mobile-lab-expanded-icon:focus-visible,
 .mobile-lab-back:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
 
+/* The Settings Display menu, a Base UI Menu. */
+.mobile-lab-menu-positioner {
+  z-index: 30;
+}
+
 .mobile-lab-menu {
   width: 200px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 10px 40px rgb(0 0 0 / 20%);
+  outline: none;
 }
 
 .mobile-lab-menu .mobile-lab-menu-link {
+  border-radius: 12px;
+  font-size: 14px;
   cursor: default;
   outline: none;
 }
@@ -590,11 +627,11 @@ li[data-customize-row] {
 .mobile-lab-menu-link {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   min-height: 44px;
-  padding: 8px 12px;
-  border-radius: 12px;
-  font-size: 14px;
+  padding: 10px 14px;
+  border-radius: 999px;
+  font-size: 15px;
   color: inherit;
 }
 

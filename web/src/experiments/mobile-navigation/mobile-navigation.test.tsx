@@ -56,11 +56,17 @@ describe("mobile navigation contracts", () => {
       ]);
       expect(html).toContain('aria-label="Create"');
       expect(html).not.toContain('role="tab"');
+      // The closed menu is rendered inert inside the bar and marks the current destination too.
+      const menuStart = html.indexOf('class="mobile-lab-expanded"');
+      const bar = html.slice(html.indexOf('aria-label="Mobile destinations"'), menuStart);
+      const menu = html.slice(menuStart);
+      expect(menu).toContain('aria-hidden="true"');
+      expect(menu.match(/aria-current="page"/g)).toHaveLength(1);
       if (inBar) {
-        expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+        expect(bar.match(/aria-current="page"/g)).toHaveLength(1);
       } else {
-        expect(html).toContain(`current destination: ${destination.label}`);
-        expect(html).not.toContain('aria-current="page"');
+        expect(bar).toContain(`current destination: ${destination.label}`);
+        expect(bar).not.toContain('aria-current="page"');
       }
     },
   );

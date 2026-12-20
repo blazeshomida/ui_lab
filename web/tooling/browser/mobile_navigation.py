@@ -160,13 +160,13 @@ def bar_link(page: Page, label: str) -> Locator:
 
 
 def verify_more_sheets(page: Page, more: Locator) -> None:
-    """The More header opens sheets only after the popover closes; focus returns to More."""
+    """The More header closes the expanded bar, then opens its sheet; focus returns to More."""
     sheet = page.locator(SHEET)
-    popover = page.locator(".mobile-lab-popover")
+    panel = page.locator(".mobile-lab-expanded")
     more.click()
     page.get_by_role("button", name="Customize tabs").click()
     expect(sheet).to_be_visible()
-    expect(popover).to_have_count(0)
+    expect(panel).to_have_attribute("aria-hidden", "true")
     expect(sheet).to_have_attribute("data-mobile-sheet", "full")
     expect(page.get_by_role("heading", name="Customize", exact=True)).to_be_visible()
     expect(sheet.locator("[data-customize-row]")).to_have_count(9)
@@ -177,7 +177,7 @@ def verify_more_sheets(page: Page, more: Locator) -> None:
     more.click()
     page.get_by_role("button", name="Switch workspace, Fieldnotes").click()
     expect(sheet).to_be_visible()
-    expect(popover).to_have_count(0)
+    expect(panel).to_have_attribute("aria-hidden", "true")
     expect(sheet).to_have_attribute("data-mobile-sheet", "partial")
     page.wait_for_timeout(350)
     page.get_by_role("button", name="Fieldnotes, current workspace").click()
@@ -207,6 +207,59 @@ def verify_settings(page: Page) -> None:
     expect(theme).to_have_class("mobile-lab-theme")
 
 
+BAR_GEOMETRY = """() => {
+    const box = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; };
+    const bar = document.querySelector('.mobile-lab-bar');
+    return {
+        bar: box(bar),
+        panel: box(document.querySelector('.mobile-lab-expanded')),
+        create: box(document.querySelector('.mobile-lab-create')),
+        radius: parseFloat(getComputedStyle(bar).borderTopLeftRadius),
+        track: getComputedStyle(document.querySelector('.mobile-lab-track')).opacity,
+        visibility: getComputedStyle(document.querySelector('.mobile-lab-expanded')).visibility,
+    };
+}"""
+
+
+def settle_bar(page: Page) -> dict:
+    """Wait until the bar's height stops changing between animation frames."""
+    page.wait_for_function(
+        """() => new Promise((resolve) => {
+            const bar = document.querySelector('.mobile-lab-bar');
+            let last = bar.getBoundingClientRect().height, stable = 0;
+            const tick = () => {
+                const now = bar.getBoundingClientRect().height;
+                stable = Math.abs(now - last) < 0.25 ? stable + 1 : 0;
+                last = now;
+                if (stable >= 6) resolve(true); else requestAnimationFrame(tick);
+            };
+            requestAnimationFrame(tick);
+        })"""
+    )
+    return page.evaluate(BAR_GEOMETRY)
+
+
+def verify_expansion(page: Page, height: int) -> None:
+    """The open menu is the bar itself, grown upward at the bar's width beside Create."""
+    expanded = settle_bar(page)
+    bar, panel, create = expanded["bar"], expanded["panel"], expanded["create"]
+    # The menu fills the bar inside its 1px glass border.
+    assert abs(panel["width"] - (bar["width"] - 2)) <= 1, expanded
+    assert abs(panel["left"] - bar["left"] - 1) <= 1 and abs(bar["right"] - panel["right"] - 1) <= 1, expanded
+    assert abs(create["left"] - bar["right"] - 8) <= 1, expanded
+    assert abs(create["bottom"] - bar["bottom"]) <= 1, expanded
+    assert bar["height"] > 200, expanded
+    assert bar["height"] <= height - 100 + 1, expanded
+    assert abs(expanded["radius"] - 32) <= 0.5 and expanded["track"] == "0" and expanded["visibility"] == "visible", expanded
+    page.keyboard.press("Escape")
+    closed = settle_bar(page)
+    assert abs(closed["bar"]["width"] - bar["width"]) <= 1, (closed, expanded)
+    assert abs(closed["bar"]["bottom"] - bar["bottom"]) <= 1 and abs(closed["bar"]["height"] - 60) <= 1, closed
+    assert abs(closed["radius"] - 30) <= 0.5 and closed["track"] == "1", closed
+    page.wait_for_function("() => getComputedStyle(document.querySelector('.mobile-lab-expanded')).visibility === 'hidden'")
+    page.locator('[data-mobile-slot="more"]').click()
+
+
 def verify(page: Page, width: int, height: int) -> None:
     for suffix, label, slot in ROUTES:
         page.goto(BASE + ROUTE + suffix)
@@ -232,13 +285,16 @@ def verify(page: Page, width: int, height: int) -> None:
     more = page.locator('[data-mobile-slot="more"]')
     more.focus()
     page.keyboard.press("Enter")
-    workspace = page.get_by_role("button", name="Switch workspace, Fieldnotes")
-    expect(workspace).to_be_focused()
-    page.keyboard.press("Tab")
-    expect(page.get_by_role("button", name="Customize tabs")).to_be_focused()
-    page.keyboard.press("Tab")
+    # Opening focuses the current destination; Shift+Tab reaches the header controls.
     menu = page.get_by_label("All destinations")
-    expect(menu.get_by_role("link", name="Inbox", exact=True)).to_be_focused()
+    expect(menu.get_by_role("link", name="My Issues", exact=True)).to_be_focused()
+    page.keyboard.press("Tab")
+    expect(menu.get_by_role("link", name="Favorites", exact=True)).to_be_focused()
+    for _ in range(4):
+        page.keyboard.press("Shift+Tab")
+    expect(page.get_by_role("button", name="Customize tabs")).to_be_focused()
+    page.keyboard.press("Shift+Tab")
+    expect(page.get_by_role("button", name="Switch workspace, Fieldnotes")).to_be_focused()
     page.keyboard.press("Escape")
     expect(more).to_be_focused()
     # Closing returns the indicator to the route's slot.
@@ -261,10 +317,9 @@ def verify(page: Page, width: int, height: int) -> None:
         }"""
     )
     expect(page.locator(INDICATOR)).to_have_count(1)
-    # Pointer opens focus the popup itself, so no destination looks highlighted.
-    page.wait_for_function(
-        "() => document.activeElement?.classList.contains('mobile-lab-popover')", timeout=1000
-    )
+    # Pointer opens focus the current destination too.
+    expect(menu.get_by_role("link", name="My Issues", exact=True)).to_be_focused()
+    verify_expansion(page, height)
     # Every destination is listed, and the current bar destination is marked.
     expect(menu.get_by_role("link")).to_have_count(9)
     expect(menu.get_by_role("link", name="My Issues", exact=True)).to_have_attribute("aria-current", "page")
@@ -432,7 +487,13 @@ def verify_reduced(page: Page) -> None:
     bar_link(page, "Inbox").click()
     active(page, "inbox")
     no_overflow(page)
-    print("Reduced motion: sheets have zero CSS duration, indicator settles, focus restored", flush=True)
+    # The bar expands into the menu without a spring.
+    page.locator('[data-mobile-slot="more"]').click()
+    first = page.evaluate("() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(document.querySelector('.mobile-lab-bar').getBoundingClientRect().height))))")
+    settled = settle_bar(page)["bar"]["height"]
+    assert first > 200 and abs(first - settled) <= 1, (first, settled)
+    page.keyboard.press("Escape")
+    print("Reduced motion: sheets have zero CSS duration, the bar expands instantly, indicator settles, focus restored", flush=True)
 
 
 def set_appearance(page: Page, current: str, choice: str) -> None:
@@ -471,11 +532,11 @@ def verify_appearance(page: Page) -> None:
         active(page, "reviews")
         evidence(page, f"390x844-{mode}-primary-selected")
         more.click()
-        popover = page.locator(".mobile-lab-popover")
-        expect(popover).to_be_visible()
-        assert popover.evaluate("(el) => !!el.closest('.mobile-lab-theme')")
-        surfaces[mode] = popover.evaluate("(el) => getComputedStyle(el).backgroundColor")
-        page.wait_for_timeout(100)
+        expanded = page.locator('.mobile-lab-bar[data-expanded="true"]')
+        expect(expanded).to_be_visible()
+        assert expanded.evaluate("(el) => !!el.closest('.mobile-lab-theme')")
+        surfaces[mode] = expanded.evaluate("(el) => getComputedStyle(el).backgroundColor")
+        page.wait_for_timeout(700)
         evidence(page, f"390x844-{mode}-overflow-open")
         page.get_by_label("All destinations").get_by_role("link", name="Favorites", exact=True).click()
         active(page, "more")
