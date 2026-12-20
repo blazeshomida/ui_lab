@@ -378,7 +378,8 @@ li[data-customize-row] {
   transition: color 160ms ease;
 }
 
-.mobile-lab-bar .mobile-lab-slot[data-selected="true"] {
+.mobile-lab-bar .mobile-lab-slot[data-selected="true"],
+.mobile-lab-bar .mobile-lab-slot[aria-expanded="true"] {
   color: var(--foreground);
 }
 
