@@ -16,28 +16,32 @@ interface OverflowMenuProps {
   /** The current destination when it lives under More, not in the bar. */
   current: MobileDestination | undefined;
   indicator: ReactNode;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }
 
 type MenuSheet = "workspaces" | "customize";
 
-export function OverflowMenu({ current, indicator }: OverflowMenuProps) {
+export function OverflowMenu({ current, indicator, open, onOpenChange }: OverflowMenuProps) {
   const router = useRouter();
   const container = usePortalContainer();
   const [preferences] = useNavigationPreferences();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
   const [sheet, setSheet] = useState<MenuSheet | null>(null);
   // A sheet opens only after the popover has finished closing, so the two
   // overlays never overlap and focus has a single owner at a time.
   const pendingSheet = useRef<MenuSheet | null>(null);
 
   // History traversal can change destinations without pressing a navigation link.
-  useEffect(() => router.subscribe("onResolved", () => setOpen(false)), [router]);
+  useEffect(
+    () => router.subscribe("onResolved", () => onOpenChange(false)),
+    [router, onOpenChange],
+  );
 
   function openSheet(next: MenuSheet) {
     pendingSheet.current = next;
-    setOpen(false);
+    onOpenChange(false);
   }
 
   function closeSheet(isOpen: boolean) {
@@ -50,7 +54,7 @@ export function OverflowMenu({ current, indicator }: OverflowMenuProps) {
     <>
       <Popover.Root
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={onOpenChange}
         onOpenChangeComplete={(isOpen) => {
           if (!isOpen && pendingSheet.current) {
             setSheet(pendingSheet.current);
@@ -66,7 +70,7 @@ export function OverflowMenu({ current, indicator }: OverflowMenuProps) {
           data-selected={current !== undefined}
           aria-label={current ? `More, current destination: ${current.label}` : "More"}
         >
-          {current && indicator}
+          {indicator}
           {CurrentIcon ? (
             <span className="mobile-lab-slot-current">
               <CurrentIcon aria-hidden="true" size={22} strokeWidth={1.8} />
@@ -120,7 +124,7 @@ export function OverflowMenu({ current, indicator }: OverflowMenuProps) {
                     activeOptions={{ exact: true, includeSearch: false, includeHash: false }}
                     className="mobile-lab-menu-link"
                     data-menu-destination={id}
-                    onClick={() => setOpen(false)}
+                    onClick={() => onOpenChange(false)}
                   >
                     <Icon aria-hidden="true" size={19} />
                     <span>{label}</span>

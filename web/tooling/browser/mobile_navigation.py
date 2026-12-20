@@ -241,6 +241,8 @@ def verify(page: Page, width: int, height: int) -> None:
     expect(menu.get_by_role("link", name="Inbox", exact=True)).to_be_focused()
     page.keyboard.press("Escape")
     expect(more).to_be_focused()
+    # Closing returns the indicator to the route's slot.
+    active(page, "my-issues")
     search = page.get_by_role("link", name="Search", exact=True)
     expect(search).to_have_count(0)
     more.click()
@@ -248,6 +250,17 @@ def verify(page: Page, width: int, height: int) -> None:
     page.mouse.click(8, 8)
     expect(search).to_have_count(0)
     more.click()
+    # The indicator follows the open menu to the More slot.
+    page.wait_for_function(
+        """() => {
+            const slot = document.querySelector('[data-mobile-slot="more"]');
+            const indicator = slot.querySelector('[data-mobile-indicator]');
+            if (!indicator) return false;
+            const a = slot.getBoundingClientRect(), b = indicator.getBoundingClientRect();
+            return Math.abs(a.left - b.left) <= 2 && Math.abs(a.right - b.right) <= 2;
+        }"""
+    )
+    expect(page.locator(INDICATOR)).to_have_count(1)
     # Pointer opens focus the popup itself, so no destination looks highlighted.
     page.wait_for_function(
         "() => document.activeElement?.classList.contains('mobile-lab-popover')", timeout=1000

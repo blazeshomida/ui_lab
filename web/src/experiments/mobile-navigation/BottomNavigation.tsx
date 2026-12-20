@@ -2,7 +2,7 @@ import type { MobileDestination } from "./destinations";
 
 import { Link } from "@tanstack/react-router";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
-import { useId } from "react";
+import { useId, useState } from "react";
 
 import { useNavigationPreferences } from "./experiment-context";
 import { barDestinations, slotFor } from "./navigation-preferences";
@@ -16,6 +16,9 @@ interface BottomNavigationProps {
 export function BottomNavigation({ destination }: BottomNavigationProps) {
   const [preferences] = useNavigationPreferences();
   const activeSlot = slotFor(destination, preferences);
+  // The indicator follows the open More menu, then returns to the route's slot.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const indicatorSlot = menuOpen ? "more" : activeSlot;
   const reduceMotion = useReducedMotion();
   const layoutGroupId = useId();
   const indicator = (
@@ -42,14 +45,16 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
               data-mobile-slot={id}
               data-selected={activeSlot === id}
             >
-              {activeSlot === id && indicator}
+              {indicatorSlot === id && indicator}
               <Icon aria-hidden="true" size={22} strokeWidth={1.8} />
               <span className="sr-only">{label}</span>
             </Link>
           ))}
           <OverflowMenu
             current={activeSlot === "more" ? destination : undefined}
-            indicator={indicator}
+            indicator={indicatorSlot === "more" ? indicator : null}
+            open={menuOpen}
+            onOpenChange={setMenuOpen}
           />
         </nav>
       </LayoutGroup>
