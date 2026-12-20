@@ -7,6 +7,7 @@ import { Eye, EyeOff, GripVertical, Info } from "lucide-react";
 import { motion, MotionConfig, Reorder, useDragControls } from "motion/react";
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 
 import { useNavigationPreferences, usePortalContainer } from "./experiment-context";
@@ -349,8 +350,10 @@ export function DestinationOrderList() {
           );
         })}
       </Reorder.Group>
-      <button
+      <Button
         type="button"
+        variant="destructive"
+        size="lg"
         className="mobile-lab-reset"
         onClick={() => {
           setDraft(null);
@@ -359,7 +362,7 @@ export function DestinationOrderList() {
         }}
       >
         Reset tabs
-      </button>
+      </Button>
       <p className="sr-only" aria-live="polite">
         {announcement}
       </p>
