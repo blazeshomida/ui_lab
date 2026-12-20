@@ -740,7 +740,8 @@ li[data-customize-row] {
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--muted-foreground);
+  /* Every bar icon is full strength in both themes, as in Linear; the pill marks the selection. */
+  color: var(--foreground);
   font-size: 10px;
   font-weight: 550;
   line-height: 1.2;
@@ -748,18 +749,8 @@ li[data-customize-row] {
   transition: color 160ms ease;
 }
 
-.mobile-lab-bar .mobile-lab-slot[data-selected="true"],
-.mobile-lab-bar .mobile-lab-slot[aria-expanded="true"] {
-  color: var(--foreground);
-}
-
 .mobile-lab-bar .mobile-lab-slot:hover {
   background: transparent;
-}
-
-/* In dark, as in Linear, every bar icon is full strength; the pill marks the selection. */
-.mobile-lab-theme.dark .mobile-lab-bar .mobile-lab-slot {
-  color: var(--foreground);
 }
 
 .mobile-lab-bar .mobile-lab-slot svg {
