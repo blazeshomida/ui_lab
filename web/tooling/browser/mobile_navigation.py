@@ -525,6 +525,26 @@ def bar_ids(page: Page) -> list[str]:
     )
 
 
+def verify_bar_fit(page: Page, slots: int) -> None:
+    """The bar sizes to its slots: no empty space, Create beside it, the group centered."""
+    page.wait_for_timeout(320)  # width transition
+    geometry = page.evaluate("""() => {
+        const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+        const slots = [...document.querySelectorAll('.mobile-lab-bar [data-mobile-slot]')];
+        return {
+            bar: box('.mobile-lab-bar'), create: box('.mobile-lab-create'), chrome: box('.mobile-lab-chrome'),
+            last: slots.at(-1).getBoundingClientRect(), count: slots.length,
+            widths: slots.map((slot) => slot.getBoundingClientRect().width),
+        };
+    }""")
+    bar, create, chrome, last = geometry["bar"], geometry["create"], geometry["chrome"], geometry["last"]
+    assert geometry["count"] == slots, geometry
+    assert bar["right"] - last["right"] <= 6, geometry
+    assert abs(create["left"] - bar["right"] - 8) <= 1, geometry
+    assert abs((bar["left"] - chrome["left"]) - (chrome["right"] - create["right"])) <= 2, geometry
+    assert max(geometry["widths"]) - min(geometry["widths"]) <= 1 and min(geometry["widths"]) >= 44, geometry
+
+
 def verify_customization(page: Page) -> None:
     """Up to three pinned tabs drive the bar; both Customize presentations share state."""
     more = page.locator('[data-mobile-slot="more"]')
@@ -620,7 +640,17 @@ def verify_customization(page: Page) -> None:
     expect(page.locator("[data-pinned-count]")).to_have_text("3 of 3")
     expect(page.get_by_text("No hidden items")).to_be_visible()
     assert bar_ids(page) == ["inbox", "reviews", "my-issues", "more"], bar_ids(page)
-    print("Customization: pinned tabs (max three), hidden section, keyboard and pointer reorder, shared sheet and page state, reset passed", flush=True)
+    verify_bar_fit(page, 4)
+    widths = [page.locator(".mobile-lab-bar").bounding_box()["width"]]
+    for label, slots in [("Inbox", 3), ("Reviews", 2)]:
+        page.get_by_role("button", name=f"Unpin {label}").click()
+        verify_bar_fit(page, slots)
+        widths.append(page.locator(".mobile-lab-bar").bounding_box()["width"])
+    evidence(page, "390x844-bar-one-pinned")
+    assert widths[0] > widths[1] > widths[2], widths
+    page.get_by_role("button", name="Reset tabs").click()
+    verify_bar_fit(page, 4)
+    print("Customization: pinned tabs (max three), hidden section, bar fit for 1-3 pins, keyboard and pointer reorder, shared sheet and page state, reset passed", flush=True)
 
 
 
