@@ -1,8 +1,8 @@
 import type { DestinationId } from "./destinations";
-import type { PreferenceSection } from "./navigation-preferences";
+import type { OrderedSection } from "./navigation-preferences";
 import type { KeyboardEvent, PointerEvent } from "react";
 
-import { GripVertical, Pin } from "lucide-react";
+import { Eye, EyeOff, GripVertical, Pin } from "lucide-react";
 import { MotionConfig, Reorder, useDragControls } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 
@@ -15,6 +15,7 @@ import {
   maxPinned,
   moveWithinSection,
   reorderSection,
+  toggleHidden,
   togglePinned,
 } from "./navigation-preferences";
 
@@ -22,11 +23,13 @@ const reorderSpring = { type: "spring", stiffness: 440, damping: 36 } as const;
 
 interface RowProps {
   id: DestinationId;
-  section: PreferenceSection;
+  section: OrderedSection;
   position: number;
   pinDisabled: boolean;
+  hideDisabled: boolean;
   onTogglePin: (id: DestinationId) => void;
-  onMove: (section: PreferenceSection, id: DestinationId, offset: -1 | 1) => void;
+  onToggleHidden: (id: DestinationId) => void;
+  onMove: (section: OrderedSection, id: DestinationId, offset: -1 | 1) => void;
   onDragEnd: () => void;
   register: (key: string, element: HTMLButtonElement | null) => void;
 }
@@ -36,7 +39,9 @@ function CustomizeRow({
   section,
   position,
   pinDisabled,
+  hideDisabled,
   onTogglePin,
+  onToggleHidden,
   onMove,
   onDragEnd,
   register,
@@ -91,21 +96,31 @@ function CustomizeRow({
       >
         <Pin aria-hidden="true" />
       </button>
+      <button
+        type="button"
+        ref={(element) => register(`hide-${id}`, element)}
+        className="mobile-lab-row-action"
+        aria-label={`Hide ${label}`}
+        disabled={hideDisabled}
+        onClick={() => onToggleHidden(id)}
+      >
+        <Eye aria-hidden="true" />
+      </button>
     </Reorder.Item>
   );
 }
 
 /**
  * The one customization list, presented as a sheet from More and as a pushed
- * page from Settings. Pinned destinations (up to three) fill the bar in order;
- * the others follow them in More. Changes apply immediately.
+ * page from Settings. Pinned destinations (up to three) fill the bar in order,
+ * the others follow them in More, and hidden ones appear in neither.
  */
 export function DestinationOrderList() {
   const [preferences, updatePreferences] = useNavigationPreferences();
   // During a pointer drag a section reorders locally; the shared order commits
   // on release so the bar does not reshuffle under the finger.
   const [draft, setDraft] = useState<{
-    section: PreferenceSection;
+    section: OrderedSection;
     order: readonly DestinationId[];
   } | null>(null);
   const [announcement, setAnnouncement] = useState("");
@@ -124,7 +139,7 @@ export function DestinationOrderList() {
     else controlsRef.current.delete(key);
   }
 
-  function sectionOrder(section: PreferenceSection) {
+  function sectionOrder(section: OrderedSection) {
     return draft?.section === section ? draft.order : preferences[section];
   }
 
@@ -137,7 +152,14 @@ export function DestinationOrderList() {
     );
   }
 
-  function move(section: PreferenceSection, id: DestinationId, offset: -1 | 1) {
+  function toggleHide(id: DestinationId) {
+    const nowHidden = !preferences.hidden.includes(id);
+    updatePreferences((current) => toggleHidden(current, id));
+    pendingFocus.current = nowHidden ? `show-${id}` : `hide-${id}`;
+    setAnnouncement(`${destinationById(id).label} ${nowHidden ? "hidden" : "shown in More"}`);
+  }
+
+  function move(section: OrderedSection, id: DestinationId, offset: -1 | 1) {
     const next = moveWithinSection(preferences, section, id, offset);
     updatePreferences(() => next);
     pendingFocus.current = `grip-${id}`;
@@ -152,8 +174,11 @@ export function DestinationOrderList() {
     updatePreferences((current) => reorderSection(current, section, order));
   }
 
-  function renderSection(section: PreferenceSection) {
+  function renderSection(section: OrderedSection) {
     const ids = sectionOrder(section);
+    if (ids.length === 0) {
+      return <p className="mobile-lab-group mobile-lab-empty-group">No other destinations</p>;
+    }
     return (
       <Reorder.Group
         axis="y"
@@ -169,7 +194,9 @@ export function DestinationOrderList() {
             section={section}
             position={position}
             pinDisabled={section === "pinned" ? !canUnpin(preferences) : full}
+            hideDisabled={section === "pinned" && !canUnpin(preferences)}
             onTogglePin={togglePin}
+            onToggleHidden={toggleHide}
             onMove={move}
             onDragEnd={commitDrag}
             register={register}
@@ -195,6 +222,40 @@ export function DestinationOrderList() {
       </p>
       <h2 className="mobile-lab-section-label">Other</h2>
       {renderSection("others")}
+      <p className="mobile-lab-section-hint">Shown in More after your pinned tabs.</p>
+      <h2 className="mobile-lab-section-label">Hidden</h2>
+      {preferences.hidden.length === 0 ? (
+        <p className="mobile-lab-group mobile-lab-empty-group">No hidden items</p>
+      ) : (
+        <ul className="mobile-lab-group" aria-label="Hidden destinations">
+          {preferences.hidden.map((id) => {
+            const { label, icon: Icon } = destinationById(id);
+            return (
+              <li
+                key={id}
+                className="mobile-lab-row mobile-lab-row-muted"
+                data-customize-row={id}
+                data-section="hidden"
+              >
+                <Icon aria-hidden="true" />
+                <span>{label}</span>
+                <button
+                  type="button"
+                  ref={(element) => register(`show-${id}`, element)}
+                  className="mobile-lab-row-action"
+                  aria-label={`Show ${label}`}
+                  onClick={() => toggleHide(id)}
+                >
+                  <EyeOff aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <p className="mobile-lab-section-hint">
+        Hidden destinations stay out of the bar and More. Customize stays in the More header.
+      </p>
       <button
         type="button"
         className="mobile-lab-reset"
