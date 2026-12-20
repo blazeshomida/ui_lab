@@ -29,8 +29,13 @@ export const pinchTransition: ValueTransition = {
 };
 /** Height and corner radius: spring past the open size and settle. */
 export const riseTransition: ValueTransition = { ...growSpring, delay: growDelay };
-/** Action menus: width, height and radius grow out of the anchor corner at once, on the same spring. */
-export const cornerGrowTransition: ValueTransition = { ...growSpring };
+/**
+ * Action menus: width, height and radius grow out of the anchor corner at once.
+ * They are smaller than More, so they get the same stiffness with less damping:
+ * about 13% past their open size instead of 7%.
+ */
+export const cornerSpring = { ...growSpring, damping: 20 } as const;
+export const cornerGrowTransition: ValueTransition = { ...cornerSpring };
 
 export const surfaceOpen: Transition = {
   width: pinchTransition,
