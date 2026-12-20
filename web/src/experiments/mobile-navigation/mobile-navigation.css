@@ -144,6 +144,7 @@
 }
 
 .mobile-lab-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -158,8 +159,15 @@
   text-align: left;
 }
 
-.mobile-lab-row + .mobile-lab-row {
-  border-top: 1px solid var(--border);
+/* Rows are separated by an inset hairline, not a border on each row's rounded top. */
+.mobile-lab-row + .mobile-lab-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  inset-inline: var(--separator-inset, 12px);
+  height: 1px;
+  background: var(--border);
+  pointer-events: none;
 }
 
 .mobile-lab-row > span {
@@ -268,10 +276,27 @@ button.mobile-lab-row:disabled {
   text-align: center;
 }
 
-.mobile-lab-empty-group {
-  padding: 24px;
+/* An empty section is a dashed shadcn Empty with the group's radius. */
+.mobile-lab-empty-item {
+  list-style: none;
+}
+
+.mobile-lab-empty-section {
+  gap: 2px;
+  min-height: var(--mobile-row-height);
+  padding: 16px;
+  border: 1.5px dashed color-mix(in oklch, var(--foreground) 18%, transparent);
+  border-radius: 20px;
+}
+
+.mobile-lab-empty-section [data-slot="empty-title"] {
   color: var(--muted-foreground);
-  text-align: center;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.mobile-lab-empty-section [data-slot="empty-description"] {
+  font-size: 13px;
 }
 
 .mobile-lab-row-action {
@@ -322,6 +347,7 @@ button.mobile-lab-row:disabled {
 }
 
 .mobile-lab-split-group > .mobile-lab-row {
+  --separator-inset: 16px;
   padding-inline: 16px;
   border-radius: 0;
   background: var(--muted);
