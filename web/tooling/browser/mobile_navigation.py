@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from pathlib import Path
 from collections.abc import Callable
 
@@ -851,6 +852,130 @@ def verify_backdrop(page: Page) -> None:
     print("Glass: the bar, More, Create and the top menus use shadcn's translucent surface and keep their backdrop blur at rest, open and after each menu, in light and dark", flush=True)
 
 
+SCRUB_SAMPLER = """() => {
+    window.__scrubFrames = [];
+    const started = performance.now();
+    function sample(now) {
+        const el = document.querySelector('[data-mobile-scrub-indicator]');
+        const track = document.querySelector('.mobile-lab-track');
+        if (el && track) {
+            const r = el.getBoundingClientRect();
+            window.__scrubFrames.push({ t: now - started, centre: r.left + r.width / 2 - track.getBoundingClientRect().left });
+        }
+        if (now - started < 2500) requestAnimationFrame(sample);
+    }
+    requestAnimationFrame(sample);
+}"""
+
+
+def slot_centre(page: Page, slot: str) -> tuple[float, float]:
+    box = page.locator(f'[data-mobile-slot="{slot}"]').bounding_box()
+    assert box
+    return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+
+
+def touch_drag(page: Page, start: tuple[float, float], end: tuple[float, float], steps: int = 12) -> None:
+    """A real touch drag through the DevTools protocol, so touch-action and touch pointers apply."""
+    client = page.context.new_cdp_session(page)
+    client.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": start[0], "y": start[1]}]})
+    for step in range(1, steps + 1):
+        x = start[0] + (end[0] - start[0]) * step / steps
+        y = start[1] + (end[1] - start[1]) * step / steps
+        client.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x, "y": y}]})
+        page.wait_for_timeout(16)
+    client.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    client.detach()
+
+
+def verify_bar_scrub(page: Page) -> None:
+    """Press and slide across the bar: the indicator follows the finger, release selects."""
+    page.goto(BASE + ROUTE)
+    heading(page, "Inbox")
+    active(page, "inbox")
+    slots = page.locator(".mobile-lab-track [data-mobile-slot]").evaluate_all("(els) => els.map((el) => el.dataset.mobileSlot)")
+    assert len(slots) == 4 and slots[0] == "inbox" and slots[-1] == "more", slots
+    target = slots[2]
+    start = slot_centre(page, "inbox")
+    end = slot_centre(page, target)
+    page.evaluate(SCRUB_SAMPLER)
+    touch_drag(page, start, end)
+    active(page, target)
+    expect(page.locator("[data-mobile-scrub-indicator]")).to_have_count(0)
+    frames = page.evaluate("window.__scrubFrames")
+    track_left = page.locator(".mobile-lab-track").bounding_box()["x"]
+    centres = [frame["centre"] for frame in frames]
+    assert len(centres) >= 8, frames
+    # It left the first slot, passed through the middle of the bar and landed on the target.
+    assert min(centres) < start[0] - track_left + 12, centres
+    assert any(abs(c - (slot_centre(page, slots[1])[0] - track_left)) < 20 for c in centres), centres
+    assert abs(centres[-1] - (end[0] - track_left)) < 2, (centres[-1], end[0] - track_left)
+    # The release didn't also click the tab under it a second time, and focus stays put.
+    assert page.url.endswith(page.locator(f'[data-mobile-slot="{target}"]').get_attribute("href") or ""), page.url
+    # Releasing on More opens it; the indicator stays on the route's slot.
+    touch_drag(page, slot_centre(page, target), slot_centre(page, "more"))
+    settle_bar(page)
+    expect(page.locator('.mobile-lab-bar[data-expanded="true"]')).to_be_visible()
+    active(page, target)
+    page.keyboard.press("Escape")
+    settle_bar(page)
+    # A vertical swipe over the bar is not a scrub and selects nothing.
+    x, y = slot_centre(page, "inbox")
+    touch_drag(page, (x, y), (x + 4, y - 120))
+    page.wait_for_timeout(300)
+    active(page, target)
+    expect(page.locator('.mobile-lab-bar[data-expanded="true"]')).to_have_count(0)
+    # A plain tap still selects.
+    page.tap('[data-mobile-slot="inbox"]')
+    active(page, "inbox")
+    evidence(page, "390x844-scrub-landed")
+    print(f"Scrub: a touch slide from Inbox to {target} followed the finger and selected it, a slide onto More opened the menu, a vertical swipe and a tap behaved as before", flush=True)
+
+
+SCALE_SAMPLER = """(selector) => {
+    window.__scaleFrames = [];
+    const started = performance.now();
+    function sample(now) {
+        const el = document.querySelector(selector);
+        if (el) {
+            const s = getComputedStyle(el).scale;
+            window.__scaleFrames.push(s === 'none' ? 1 : parseFloat(s));
+        }
+        if (now - started < 1000) requestAnimationFrame(sample);
+    }
+    requestAnimationFrame(sample);
+}"""
+
+
+def verify_floating(page: Page) -> None:
+    """The Display menu and the section hints share the translucent glass and grow on the action menus' spring."""
+    theme = page.locator(".mobile-lab-theme")
+    for mode in ["light", "dark"]:
+        page.emulate_media(color_scheme=mode)
+        page.goto(BASE + ROUTE + "/settings")
+        heading(page, "Settings")
+        expect(theme).to_have_class("mobile-lab-theme dark" if mode == "dark" else "mobile-lab-theme")
+        page.evaluate(SCALE_SAMPLER, ".mobile-lab-menu.mobile-lab-floating")
+        page.get_by_role("button", name=re.compile("^Display")).click()
+        page.wait_for_timeout(1000)
+        scales = page.evaluate("window.__scaleFrames")
+        assert scales and scales[0] < 0.8 and max(scales) > 1.03 and abs(scales[-1] - 1) < 0.005, scales
+        assert_glass(page, ".mobile-lab-menu.mobile-lab-floating", f"{mode} Display menu")
+        evidence(page, f"390x844-{mode}-display-menu")
+        page.keyboard.press("Escape")
+        expect(page.locator(".mobile-lab-menu.mobile-lab-floating")).to_have_count(0)
+        page.get_by_role("link", name="Customize tabs").click()
+        heading(page, "Customize tabs")
+        page.locator("[data-section-info]").first.click()
+        hint = page.locator(".mobile-lab-hint-popup.mobile-lab-floating")
+        expect(hint).to_be_visible()
+        page.wait_for_timeout(800)
+        assert_glass(page, ".mobile-lab-hint-popup.mobile-lab-floating", f"{mode} section hint")
+        evidence(page, f"390x844-{mode}-section-hint")
+        page.keyboard.press("Escape")
+    page.emulate_media(color_scheme="light")
+    print("Floating: the Display menu and section hints use the translucent glass in light and dark, and the Display menu grows past its size from its anchor and settles", flush=True)
+
+
 def verify_indicator_motion(page: Page) -> None:
     page.goto(BASE + ROUTE)
     heading(page, "Inbox")
@@ -1367,6 +1492,14 @@ def main() -> None:
         page = browser.new_page(viewport={"width": 390, "height": 844})
         page.on("pageerror", lambda error: errors.append(str(error)))
         verify_backdrop(page)
+        page.close()
+        page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        verify_bar_scrub(page)
+        page.close()
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        verify_floating(page)
         page.close()
         page = browser.new_page(viewport={"width": 390, "height": 844})
         page.on("pageerror", lambda error: errors.append(str(error)))
