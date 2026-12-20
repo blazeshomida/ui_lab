@@ -36,12 +36,7 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
   return (
     <footer className="mobile-lab-chrome">
       <LayoutGroup id={layoutGroupId}>
-        <nav
-          aria-label="Mobile destinations"
-          className="mobile-lab-bar mobile-lab-glass"
-          // Pinned tabs plus More; the bar sizes to its slots.
-          data-slots={tabs.length + 1}
-        >
+        <nav aria-label="Mobile destinations" className="mobile-lab-bar mobile-lab-glass">
           {tabs.map(({ id, label, to, icon: Icon }) => (
             <Link
               key={id}

@@ -3,24 +3,21 @@ import type { DestinationId, MobileDestination } from "./destinations";
 import { destinations } from "./destinations";
 
 /**
- * Session-only tab preferences shared by every presentation. Pinned
- * destinations fill the bar in order, the others follow them in More, and
- * hidden ones appear in neither (Customize in the More header stays reachable).
+ * Session-only tab preferences shared by every presentation, following
+ * Linear: one ordered list of visible destinations whose first three fill the
+ * bar, plus hidden ones that appear in neither the bar nor More (Customize in
+ * the More header stays reachable).
  */
 export interface NavigationPreferences {
-  pinned: readonly DestinationId[];
-  others: readonly DestinationId[];
+  visible: readonly DestinationId[];
   hidden: readonly DestinationId[];
 }
 
-export type PreferenceSection = keyof NavigationPreferences;
-export type OrderedSection = Exclude<PreferenceSection, "hidden">;
-
-export const maxPinned = 3;
+/** The bar always holds this many tabs beside More. */
+export const barSize = 3;
 
 export const defaultPreferences: NavigationPreferences = {
-  pinned: destinations.slice(0, maxPinned).map(({ id }) => id),
-  others: destinations.slice(maxPinned).map(({ id }) => id),
+  visible: destinations.map(({ id }) => id),
   hidden: [],
 };
 
@@ -30,91 +27,69 @@ export function destinationById(id: DestinationId): MobileDestination {
   return destination;
 }
 
-export function barDestinations({ pinned }: NavigationPreferences) {
-  return pinned.map(destinationById);
+export function isInBar({ visible }: NavigationPreferences, id: DestinationId) {
+  const position = visible.indexOf(id);
+  return position >= 0 && position < barSize;
 }
 
-/** More lists the pinned destinations, then the others; hidden ones are left out. */
-export function menuDestinations({ pinned, others }: NavigationPreferences) {
-  return [...pinned, ...others].map(destinationById);
+export function barDestinations({ visible }: NavigationPreferences) {
+  return visible.slice(0, barSize).map(destinationById);
 }
 
-/** An unpinned destination, hidden or not, selects the More slot. */
+/** More lists every visible destination in order; hidden ones are left out. */
+export function menuDestinations({ visible }: NavigationPreferences) {
+  return visible.map(destinationById);
+}
+
+/** A destination outside the top three, hidden or not, selects the More slot. */
 export function slotFor(
   destination: MobileDestination | undefined,
-  { pinned }: NavigationPreferences,
+  preferences: NavigationPreferences,
 ) {
   if (!destination) return undefined;
-  return pinned.includes(destination.id) ? destination.id : "more";
+  return isInBar(preferences, destination.id) ? destination.id : "more";
 }
 
-export function canPin({ pinned }: NavigationPreferences) {
-  return pinned.length < maxPinned;
-}
-
-/** The bar keeps at least one tab beside More. */
-export function canUnpin({ pinned }: NavigationPreferences) {
-  return pinned.length > 1;
-}
-
-function sectionOf(preferences: NavigationPreferences, id: DestinationId): PreferenceSection {
-  if (preferences.pinned.includes(id)) return "pinned";
-  return preferences.hidden.includes(id) ? "hidden" : "others";
+/** Hiding never leaves the bar with fewer than three tabs. */
+export function canHide({ visible }: NavigationPreferences) {
+  return visible.length > barSize;
 }
 
 function without(ids: readonly DestinationId[], id: DestinationId) {
   return ids.filter((item) => item !== id);
 }
 
-/** Pinning appends to the bar; unpinning returns the destination to the top of Other. */
-export function togglePinned(
-  preferences: NavigationPreferences,
-  id: DestinationId,
-): NavigationPreferences {
-  const { pinned, others, hidden } = preferences;
-  const section = sectionOf(preferences, id);
-  if (section === "pinned") {
-    if (!canUnpin(preferences)) return preferences;
-    return { pinned: without(pinned, id), others: [id, ...others], hidden };
-  }
-  if (!canPin(preferences)) return preferences;
-  return { pinned: [...pinned, id], others: without(others, id), hidden: without(hidden, id) };
-}
-
-/** Hiding removes a destination from the bar and More; showing returns it to the end of Other. */
+/** Hiding removes a destination from the bar and More; showing returns it to the end of the list. */
 export function toggleHidden(
   preferences: NavigationPreferences,
   id: DestinationId,
 ): NavigationPreferences {
-  const { pinned, others, hidden } = preferences;
-  const section = sectionOf(preferences, id);
-  if (section === "hidden") return { pinned, others: [...others, id], hidden: without(hidden, id) };
-  if (section === "pinned" && !canUnpin(preferences)) return preferences;
-  return { pinned: without(pinned, id), others: without(others, id), hidden: [...hidden, id] };
+  const { visible, hidden } = preferences;
+  if (hidden.includes(id)) return { visible: [...visible, id], hidden: without(hidden, id) };
+  if (!visible.includes(id) || !canHide(preferences)) return preferences;
+  return { visible: without(visible, id), hidden: [...hidden, id] };
 }
 
-/** Replace one section's order with a permutation of the same destinations. */
-export function reorderSection(
+/** Replace the visible order with a permutation of the same destinations. */
+export function reorderVisible(
   preferences: NavigationPreferences,
-  section: OrderedSection,
   next: readonly DestinationId[],
 ): NavigationPreferences {
-  const current = preferences[section];
-  const sameItems = next.length === current.length && current.every((id) => next.includes(id));
-  return sameItems ? { ...preferences, [section]: [...next] } : preferences;
+  const { visible } = preferences;
+  const sameItems = next.length === visible.length && visible.every((id) => next.includes(id));
+  return sameItems ? { ...preferences, visible: [...next] } : preferences;
 }
 
-export function moveWithinSection(
+export function moveVisible(
   preferences: NavigationPreferences,
-  section: OrderedSection,
   id: DestinationId,
   offset: -1 | 1,
 ): NavigationPreferences {
-  const ids = [...preferences[section]];
+  const ids = [...preferences.visible];
   const from = ids.indexOf(id);
   const to = Math.min(ids.length - 1, Math.max(0, from + offset));
   if (from < 0 || from === to) return preferences;
   ids.splice(from, 1);
   ids.splice(to, 0, id);
-  return { ...preferences, [section]: ids };
+  return { ...preferences, visible: ids };
 }

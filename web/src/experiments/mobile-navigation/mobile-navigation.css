@@ -295,25 +295,43 @@ button.mobile-lab-row:disabled {
   cursor: grab;
 }
 
-.mobile-lab-pin[data-pinned="true"] {
-  color: var(--foreground);
+/*
+ * Pinned and Other are one reorder list split into two cards: the rows carry
+ * the card background, and "Other" sits between them as a section label.
+ */
+.mobile-lab-split-group {
+  padding: 0;
+  background: transparent;
 }
 
-.mobile-lab-pin[data-pinned="true"] svg {
-  fill: currentColor;
+.mobile-lab-split-group > .mobile-lab-row {
+  padding-inline: 16px;
+  border-radius: 0;
+  background: var(--muted);
 }
 
-.mobile-lab-section-heading {
+.mobile-lab-split-group > .mobile-lab-row:first-child,
+.mobile-lab-split-group > .mobile-lab-list-break + .mobile-lab-row {
+  border-top-left-radius: 20px;
+  border-top-right-radius: 20px;
+}
+
+.mobile-lab-split-group > .mobile-lab-row:has(+ .mobile-lab-list-break),
+.mobile-lab-split-group > .mobile-lab-row:last-child {
+  border-bottom-left-radius: 20px;
+  border-bottom-right-radius: 20px;
+}
+
+.mobile-lab-list-break {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-}
-
-.mobile-lab-section-count {
-  margin-right: 12px;
+  gap: 12px;
+  padding: 24px 12px 10px;
   color: var(--muted-foreground);
   font-size: 13px;
-  font-variant-numeric: tabular-nums;
+  font-weight: 450;
+  list-style: none;
 }
 
 .mobile-lab-section-hint {
@@ -377,25 +395,15 @@ li[data-customize-row] {
 
 .mobile-lab-bar {
   --mobile-slot-width: 72px;
-  --mobile-slots: 4;
   display: grid;
-  grid-template-columns: repeat(var(--mobile-slots), minmax(0, 1fr));
-  /* Size to the pinned tabs plus More, shrinking to fit narrow screens. */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* Three tabs plus More, shrinking to fit narrow screens. */
   flex: 0 1 auto;
-  width: calc(var(--mobile-slots) * var(--mobile-slot-width) + 10px);
+  width: calc(4 * var(--mobile-slot-width) + 10px);
   min-width: 0;
-  transition: width 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
   height: 60px;
   padding: 4px;
   border-radius: 999px;
-}
-
-.mobile-lab-bar[data-slots="2"] {
-  --mobile-slots: 2;
-}
-
-.mobile-lab-bar[data-slots="3"] {
-  --mobile-slots: 3;
 }
 
 .mobile-lab-bar .mobile-lab-slot {

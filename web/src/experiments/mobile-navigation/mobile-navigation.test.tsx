@@ -7,14 +7,13 @@ import { router } from "@/router";
 import { basePath, destinationForRoute, destinations, nestedPageForRoute } from "./destinations";
 import {
   barDestinations,
-  canPin,
+  canHide,
   defaultPreferences,
   menuDestinations,
-  moveWithinSection,
-  reorderSection,
+  moveVisible,
+  reorderVisible,
   slotFor,
   toggleHidden,
-  togglePinned,
 } from "./navigation-preferences";
 
 const primaryDestinations = barDestinations(defaultPreferences);
@@ -79,24 +78,20 @@ describe("mobile navigation contracts", () => {
     expect(html).toContain("current destination: Settings");
   });
 
-  it("derives the bar and More from pinned tabs", () => {
-    let preferences = moveWithinSection(defaultPreferences, "pinned", "my-issues", -1);
+  it("fills the bar with the top three visible destinations", () => {
+    let preferences = moveVisible(defaultPreferences, "my-issues", -1);
     expect(ids(barDestinations(preferences))).toEqual(["inbox", "my-issues", "reviews"]);
     expect(ids(menuDestinations(preferences))).toHaveLength(9);
-    // Three pins fill the bar; a fourth pin is refused until one is removed.
-    expect(canPin(preferences)).toBe(false);
-    expect(togglePinned(preferences, "favorites")).toBe(preferences);
-    preferences = togglePinned(preferences, "reviews");
-    expect(ids(barDestinations(preferences))).toEqual(["inbox", "my-issues"]);
-    expect(preferences.others[0]).toBe("reviews");
+    // Moving a fourth destination up pushes the third out of the bar into More.
+    preferences = moveVisible(preferences, "favorites", -1);
+    expect(ids(barDestinations(preferences))).toEqual(["inbox", "my-issues", "favorites"]);
     const reviews = destinations.find(({ id }) => id === "reviews");
     expect(slotFor(reviews, preferences)).toBe("more");
-    preferences = togglePinned(preferences, "favorites");
-    expect(ids(barDestinations(preferences))).toEqual(["inbox", "my-issues", "favorites"]);
-    expect(ids(menuDestinations(preferences)).slice(0, 3)).toEqual([
+    expect(ids(menuDestinations(preferences)).slice(0, 4)).toEqual([
       "inbox",
       "my-issues",
       "favorites",
+      "reviews",
     ]);
   });
 
@@ -104,30 +99,38 @@ describe("mobile navigation contracts", () => {
     let preferences = toggleHidden(defaultPreferences, "drafts");
     preferences = toggleHidden(preferences, "reviews");
     expect(preferences.hidden).toEqual(["drafts", "reviews"]);
-    expect(ids(barDestinations(preferences))).toEqual(["inbox", "my-issues"]);
+    // The next visible destination moves up into the bar.
+    expect(ids(barDestinations(preferences))).toEqual(["inbox", "my-issues", "favorites"]);
     expect(ids(menuDestinations(preferences))).not.toContain("drafts");
     expect(ids(menuDestinations(preferences))).not.toContain("reviews");
     // A hidden destination reached by link or history still selects More.
     const drafts = destinations.find(({ id }) => id === "drafts");
     expect(slotFor(drafts, preferences)).toBe("more");
-    // Showing returns it to the end of Other; pinning takes it straight to the bar.
+    // Showing returns it to the end of the visible list.
     preferences = toggleHidden(preferences, "drafts");
-    expect(preferences.others.at(-1)).toBe("drafts");
-    preferences = togglePinned(preferences, "reviews");
-    expect(preferences.hidden).toEqual([]);
-    expect(ids(barDestinations(preferences))).toEqual(["inbox", "my-issues", "reviews"]);
+    expect(preferences.visible.at(-1)).toBe("drafts");
+    expect(preferences.hidden).toEqual(["reviews"]);
   });
 
-  it("keeps one pinned tab and only accepts permutations", () => {
+  it("keeps three visible destinations and only accepts permutations", () => {
     let preferences = defaultPreferences;
-    for (const id of ["inbox", "reviews", "my-issues"] as const) {
-      preferences = togglePinned(preferences, id);
+    for (const id of [
+      "reviews",
+      "my-issues",
+      "favorites",
+      "drafts",
+      "workspace",
+      "teams",
+    ] as const) {
+      preferences = toggleHidden(preferences, id);
     }
-    expect(preferences.pinned).toEqual(["my-issues"]);
-    expect(toggleHidden(preferences, "my-issues")).toBe(preferences);
-    const others = preferences.others.toReversed();
-    expect(reorderSection(preferences, "others", others).others).toEqual(others);
-    expect(reorderSection(preferences, "others", others.slice(1))).toBe(preferences);
+    expect(preferences.visible).toEqual(["inbox", "settings", "search"]);
+    expect(canHide(preferences)).toBe(false);
+    expect(toggleHidden(preferences, "search")).toBe(preferences);
+    expect(ids(barDestinations(preferences))).toHaveLength(3);
+    const reversed = preferences.visible.toReversed();
+    expect(reorderVisible(preferences, reversed).visible).toEqual(reversed);
+    expect(reorderVisible(preferences, reversed.slice(1))).toBe(preferences);
   });
 
   it("keeps Inbox exact and does not infer a selection for an unrelated route", () => {
