@@ -5,9 +5,12 @@ import type { RefObject } from "react";
 import { Menu } from "@base-ui/react/menu";
 import { Toolbar } from "@base-ui/react/toolbar";
 import { Ellipsis, ListFilter, SlidersHorizontal } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import { useRef, useState } from "react";
 
 import { usePortalContainer } from "./experiment-context";
+import { reducedFade, sourceHidden, sourceIn, sourceOut, sourceShown } from "./menu-motion";
+import { MorphMenuPopup } from "./MorphMenuPopup";
 
 interface TopAction {
   label: string;
@@ -71,18 +74,21 @@ function TopActionMenu({ action, group, open, onOpenChange }: TopActionMenuProps
           align="end"
           // A negative offset lays the menu over the capsule, anchored at its top-right corner.
           sideOffset={({ anchor }) => -anchor.height}
-          className="mobile-lab-menu-positioner mobile-lab-morph-positioner"
+          className="mobile-lab-menu-positioner"
         >
-          <Menu.Popup
-            className="mobile-lab-menu mobile-lab-top-menu mobile-lab-morph mobile-lab-stagger"
-            data-morph="top-end"
+          <MorphMenuPopup
+            open={open}
+            source={group}
+            corner="top-end"
+            radius={20}
+            className="mobile-lab-top-menu"
           >
             {action.items.map((item) => (
               <Menu.Item key={item} className="mobile-lab-menu-link">
                 <span>{item}</span>
               </Menu.Item>
             ))}
-          </Menu.Popup>
+          </MorphMenuPopup>
         </Menu.Positioner>
       </Menu.Portal>
     </Menu.Root>
@@ -94,6 +100,7 @@ export function TopActions({ id, label }: { id: DestinationId; label: string }) 
   const actions = pageActions[id];
   const groupRef = useRef<HTMLDivElement>(null);
   const [openAction, setOpenAction] = useState<string | null>(null);
+  const reduceMotion = useReducedMotion();
   if (!actions) return null;
   return (
     // The wrapper is the menu's anchor: it keeps the capsule's resting size and
@@ -103,6 +110,20 @@ export function TopActions({ id, label }: { id: DestinationId; label: string }) 
         className="mobile-lab-top-actions mobile-lab-glass"
         data-menu-open={openAction !== null}
         aria-label={`${label} actions`}
+        render={
+          <motion.div
+            initial={false}
+            // The capsule shrinks, blurs and fades as the More tabs do, while its menu grows.
+            animate={
+              reduceMotion
+                ? { opacity: openAction ? 0 : 1 }
+                : openAction
+                  ? sourceHidden
+                  : sourceShown
+            }
+            transition={reduceMotion ? reducedFade : openAction ? sourceOut : sourceIn}
+          />
+        }
       >
         {actions.map((action) => (
           <TopActionMenu
