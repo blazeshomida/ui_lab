@@ -493,15 +493,20 @@ def verify_create_menu(page: Page, more: Locator, width: int, height: int) -> No
         style = page.locator(selector).evaluate("(el) => [getComputedStyle(el).opacity, getComputedStyle(el).pointerEvents]")
         assert style == ["0", "none"], (selector, style)
     # The bar zooms out toward its centre and blurs rather than only fading.
-    frame_style = page.locator(".mobile-lab-bar-frame").evaluate("(el) => [getComputedStyle(el).scale, getComputedStyle(el).filter]")
-    assert frame_style == ["0.9", "blur(6px)"], frame_style
-    assert menu.evaluate("(el) => getComputedStyle(el).clipPath") == "inset(0px round 28px)"
+    # The bar shrinks and blurs away with the same values as the More tabs.
+    frame_style = page.locator(".mobile-lab-bar-frame").evaluate(
+        "(el) => [new DOMMatrixReadOnly(getComputedStyle(el).transform).a, getComputedStyle(el).filter]"
+    )
+    assert abs(frame_style[0] - 0.7) <= 0.01 and frame_style[1] == "blur(6px)", frame_style
+    # At rest the glass surface fills the popup exactly.
+    surface = menu.locator(".mobile-lab-morph-surface").bounding_box()
+    assert surface and abs(surface["width"] - box["width"]) <= 1 and abs(surface["height"] - box["height"]) <= 1, (surface, box)
     assert abs(page.evaluate("scrollY") - start_scroll) <= 2
     evidence(page, f"{width}x{height}-create-menu")
     page.keyboard.press("Escape")
     expect(menu).to_have_count(0)
     page.wait_for_timeout(250)
-    verify_morph(page, create, CREATE_MENU, "bottom-end", (60, 60), 28)
+    verify_morph(page, create, CREATE_MENU, "bottom-end", create)
     evidence(page, f"{width}x{height}-create-morph", MORPH_FRAMES_HOLDER)
     page.keyboard.press("Escape")
     expect(menu).to_have_count(0)
@@ -549,80 +554,58 @@ MORPH_SAMPLER = """(selector) => {
     const started = performance.now();
     function sample(now) {
         const popup = document.querySelector(selector);
-        if (popup) {
-            const style = getComputedStyle(popup);
+        const surface = popup?.querySelector('.mobile-lab-morph-surface');
+        if (popup && surface) {
+            const s = surface.getBoundingClientRect();
             const items = [...popup.querySelectorAll('[role="menuitem"]')];
             window.__morphFrames.push({
-                time: now - started, clip: style.clipPath, height: popup.offsetHeight, width: popup.offsetWidth,
+                time: now - started, left: s.left, right: s.right, top: s.top, bottom: s.bottom,
+                width: s.width, height: s.height,
                 first: items.length ? parseFloat(getComputedStyle(items[0]).opacity) : null,
                 last: items.length ? parseFloat(getComputedStyle(items[items.length - 1]).opacity) : null,
             });
         }
-        if (now - started < 700) requestAnimationFrame(sample);
+        if (now - started < 900) requestAnimationFrame(sample);
     }
     requestAnimationFrame(sample);
 }"""
 
 
-def inset_length(token: str, reference: float) -> float:
-    """Resolve one inset() length: px, %, or a calc() of the two, against the popup's size."""
-    expression = token.removeprefix("calc(").removesuffix(")")
-    total, sign = 0.0, 1.0
-    for part in expression.split():
-        if part in ("+", "-"):
-            sign = 1.0 if part == "+" else -1.0
-        elif part.endswith("%"):
-            total += sign * float(part[:-1]) / 100 * reference
-        else:
-            total += sign * float(part.removesuffix("px"))
-    return total
-
-
-def inset_values(clip: str, width: float, height: float) -> list[float]:
-    body = clip[clip.index("(") + 1 : clip.rindex(")")]
-    body = body.split(" round ")[0]
-    tokens, depth, current = [], 0, ""
-    for char in body:
-        if char == " " and depth == 0:
-            if current:
-                tokens.append(current)
-            current = ""
-            continue
-        depth += char == "("
-        depth -= char == ")"
-        current += char
-    if current:
-        tokens.append(current)
-    while len(tokens) < 4:
-        tokens.append(tokens[len(tokens) - 2] if len(tokens) >= 2 else tokens[0])
-    references = [height, width, height, width]
-    return [inset_length(t, r) for t, r in zip(tokens, references)]
-
-
-def verify_morph(page: Page, trigger: Locator, selector: str, corner: str, size: tuple[float, float], radius: int) -> None:
-    """A menu that grows out of its source starts clipped to the source's shape (`size` is width, height) at the anchored corner."""
+def verify_morph(page: Page, trigger: Locator, selector: str, corner: str, source: Locator) -> None:
+    """A menu grows out of its source with the More menu's motion: its glass surface starts as
+    the source, pinches narrower, then springs past its open height and settles, anchored at
+    the source's corner, while the rows sharpen in order."""
+    origin = source.bounding_box()
+    assert origin
     page.evaluate(MORPH_SAMPLER, selector)
     trigger.click()
-    page.wait_for_timeout(740)
+    page.wait_for_timeout(940)
     frames = page.evaluate("window.__morphFrames")
     MORPH_FRAMES_HOLDER[:] = frames
-    assert len(frames) >= 10, frames
-    first = frames[0]
-    top, right, bottom, left = inset_values(first["clip"], first["width"], first["height"])
-    # The first frame is (nearly) the button: only a corner the button's size stays unclipped.
-    visible_w = first["width"] - left - right
-    visible_h = first["height"] - top - bottom
-    assert visible_w <= size[0] + 24 and visible_h <= size[1] + 24, (first, size)
-    if corner == "bottom-end":
-        assert bottom <= 1 and right <= 1 and top > first["height"] * 0.4, first
-    else:
-        assert top <= 1 and right <= 1 and bottom > first["height"] * 0.4, first
-    assert frames[-1]["clip"] == f"inset(0px round {radius}px)", frames[-1]
+    assert len(frames) >= 20, frames
+    first, last = frames[0], frames[-1]
+    # The first frame is the source itself.
+    assert abs(first["width"] - origin["width"]) <= 4 and abs(first["height"] - origin["height"]) <= 4, (first, origin)
+    # The pinch: early on the surface is narrower than the source, before it grows.
+    early = [f for f in frames if f["time"] < 260]
+    narrowest = min(early, key=lambda f: f["width"])
+    assert narrowest["width"] <= origin["width"] * 0.75, (narrowest, origin)
+    assert narrowest["height"] <= origin["height"] + 40, narrowest
+    # The spring: the height rises past its open size and settles back.
+    peak = max(f["height"] for f in frames)
+    assert peak > last["height"] + 2, (peak, last)
+    # Anchored at the source's corner throughout.
+    assert all(abs(f["right"] - (origin["x"] + origin["width"])) <= 2 for f in frames), frames
+    edge = "bottom" if corner == "bottom-end" else "top"
+    anchor = origin["y"] + origin["height"] if corner == "bottom-end" else origin["y"]
+    assert all(abs(f[edge] - anchor) <= 2 for f in frames), frames
     # Rows sharpen in order: early on the first row leads the last.
     middle = [f for f in frames if f["first"] is not None and 0.05 < f["first"] < 0.95]
     assert middle and any(f["first"] > f["last"] + 0.05 for f in middle), frames
-    assert frames[-1]["first"] == 1 and frames[-1]["last"] == 1, frames[-1]
+    assert last["first"] == 1 and last["last"] == 1, last
 
+
+TOP_MENU = ".mobile-lab-menu-positioner .mobile-lab-morph-popup"
 
 TOP_ACTIONS = {
     "": ("Inbox", ["Filter", "More actions"]),
@@ -663,8 +646,8 @@ def verify_top_actions(page: Page, width: int, height: int) -> None:
     group = page.locator(".mobile-lab-top-actions")
     resting = group.bounding_box()
     assert resting
-    verify_morph(page, filter_button, ".mobile-lab-top-menu", "top-end", (resting["width"], resting["height"]), 20)
-    popup = page.locator(".mobile-lab-top-menu")
+    verify_morph(page, filter_button, TOP_MENU, "top-end", page.locator(".mobile-lab-top-actions-anchor"))
+    popup = page.locator(TOP_MENU)
     expect(popup.get_by_role("menuitem").first).to_be_visible()
     box = popup.bounding_box()
     assert box
@@ -912,8 +895,11 @@ def verify_reduced(page: Page) -> None:
     create.click()
     menu = page.locator(CREATE_MENU)
     expect(menu).to_be_visible()
-    style = menu.evaluate("(el) => [getComputedStyle(el).transitionProperty, getComputedStyle(el).clipPath]")
-    assert style == ["opacity", "inset(0px round 28px)"], style
+    # No pinch or spring: the surface is at its open size on the first frames.
+    page.wait_for_timeout(50)
+    surface = menu.locator(".mobile-lab-morph-surface").bounding_box()
+    popup_box = menu.bounding_box()
+    assert surface and popup_box and abs(surface["width"] - popup_box["width"]) <= 1 and abs(surface["height"] - popup_box["height"]) <= 1, (surface, popup_box)
     assert page.locator(".mobile-lab-bar-frame").evaluate("(el) => [getComputedStyle(el).scale, getComputedStyle(el).filter]") == ["none", "none"]
     assert set(d.strip() for d in create.evaluate("(el) => getComputedStyle(el).transitionDuration").split(",")) == {"0s"}
     page.keyboard.press("Escape")
@@ -1048,7 +1034,7 @@ def verify_appearance(page: Page) -> None:
         bar_link(page, "Inbox").click()
         heading(page, "Inbox")
         page.get_by_role("button", name="Filter").click()
-        expect(page.locator(".mobile-lab-menu")).to_be_visible()
+        expect(page.locator(TOP_MENU)).to_be_visible()
         page.wait_for_timeout(750)
         evidence(page, f"390x844-{mode}-top-actions")
         page.keyboard.press("Escape")
