@@ -46,8 +46,17 @@
   /* Row stagger shared by every menu that grows out of the chrome (see menu-motion.ts). */
   --menu-row-delay: 120ms;
   --menu-row-step: 28ms;
-  --mobile-glass: color-mix(in oklch, var(--muted) 88%, transparent);
-  --mobile-indicator: var(--background);
+  /*
+   * shadcn's "translucent" menu colour (packages/registry/src/transformers/
+   * transform-menu.ts at shadcn-ui/ui b37b8de): the popover colour at 70%,
+   * a 2xl backdrop blur (40px) with 150% saturation, and foreground-tinted
+   * highlights (10%) and separators (5%). Every surface of the chrome uses it.
+   */
+  --mobile-glass: color-mix(in oklch, var(--popover) 70%, transparent);
+  --mobile-glass-filter: blur(40px) saturate(150%);
+  --mobile-highlight: color-mix(in oklch, var(--foreground) 10%, transparent);
+  --mobile-separator: color-mix(in oklch, var(--foreground) 5%, transparent);
+  --mobile-indicator: var(--mobile-highlight);
   --mobile-row-height: 54px;
   min-height: 100vh;
   min-height: 100dvh;
@@ -69,8 +78,8 @@
   --accent: #2c2c2c;
   --popover: #1f1f1f;
   --border: rgb(255 255 255 / 8%);
-  --mobile-glass: color-mix(in srgb, #202020 90%, transparent);
-  --mobile-indicator: #343434;
+  /* shadcn's 10% highlight is too faint for the selected tab on the dark bar, so the indicator alone is stronger. */
+  --mobile-indicator: color-mix(in oklch, var(--foreground) 15%, transparent);
   color-scheme: dark;
 }
 
@@ -571,8 +580,8 @@ li[data-customize-row] {
 .mobile-lab-glass {
   border: 1px solid var(--border);
   background: var(--mobile-glass);
-  -webkit-backdrop-filter: blur(24px);
-  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: var(--mobile-glass-filter);
+  backdrop-filter: var(--mobile-glass-filter);
   box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
 }
 
@@ -848,7 +857,9 @@ li[data-customize-row] {
   height: var(--sh);
   border: 1px solid var(--border);
   border-radius: var(--sr);
-  background: var(--popover);
+  background: var(--mobile-glass);
+  -webkit-backdrop-filter: var(--mobile-glass-filter);
+  backdrop-filter: var(--mobile-glass-filter);
   box-shadow: 0 16px 48px rgb(0 0 0 / 22%);
 }
 
@@ -923,7 +934,7 @@ li[data-customize-row] {
 }
 
 .mobile-lab-menu-positioner .mobile-lab-morph-content .mobile-lab-menu-link[data-highlighted] {
-  background: var(--accent);
+  background: var(--mobile-highlight);
 }
 
 .mobile-lab-create-item {
@@ -950,7 +961,7 @@ li[data-customize-row] {
 .mobile-lab-create-separator {
   height: 1px;
   margin: 4px 14px;
-  background: var(--border);
+  background: var(--mobile-separator);
 }
 
 .mobile-lab-create svg {
