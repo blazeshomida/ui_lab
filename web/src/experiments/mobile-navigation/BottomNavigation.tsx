@@ -75,6 +75,9 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
       className="mobile-lab-indicator"
       data-mobile-indicator=""
       layoutId="active-slot"
+      // Only the position animates between slots; the size is always the slot's own,
+      // so a measurement taken while the bar is mid-transform can't distort it.
+      layout="position"
       initial={false}
       transition={{ layout: { duration: reduceMotion ? 0 : 0.24, ease: [0.2, 0.8, 0.2, 1] } }}
     />
