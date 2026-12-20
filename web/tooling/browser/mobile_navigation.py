@@ -795,42 +795,60 @@ BACKDROP_CHECK = """(sel) => {
         if (s.clipPath !== 'none') blockers.push(a.className + ' clip-path');
         if (s.mixBlendMode !== 'normal') blockers.push(a.className + ' blend');
     }
-    return { backdrop: own.backdropFilter, filter: own.filter, blockers };
+    const popover = getComputedStyle(document.querySelector('.mobile-lab-theme')).getPropertyValue('--popover').trim();
+    return { backdrop: own.backdropFilter, filter: own.filter, background: own.backgroundColor, popover, blockers };
 }"""
+
+# shadcn's translucent menu colour: popover at 70%, backdrop-blur-2xl (40px) and backdrop-saturate-150.
+TRANSLUCENT_BACKDROP = "blur(40px) saturate(1.5)"
 
 
 def assert_glass(page: Page, selector: str, state: str) -> None:
-    """The glass frosts the page behind it: it has its backdrop blur, and nothing above it
-    (a filter, a fade or a clip on an ancestor) turns that ancestor into an empty backdrop."""
+    """The surface is shadcn's translucent treatment and frosts the page behind it: it has the
+    backdrop blur and a 70% popover fill, and nothing above it (a filter, a fade or a clip on an
+    ancestor) turns that ancestor into an empty backdrop."""
     result = page.evaluate(BACKDROP_CHECK, selector)
-    assert result["backdrop"] == "blur(24px)" and result["filter"] == "none" and not result["blockers"], (selector, state, result)
+    assert (
+        result["backdrop"] == TRANSLUCENT_BACKDROP
+        and result["filter"] == "none"
+        and result["background"].endswith("/ 0.7)")
+        and not result["blockers"]
+    ), (selector, state, result)
 
 
 def verify_backdrop(page: Page) -> None:
-    page.goto(BASE + ROUTE)
-    heading(page, "Inbox")
-    page.wait_for_timeout(300)
-    assert_glass(page, ".mobile-lab-bar", "at rest")
-    assert_glass(page, ".mobile-lab-top-actions", "at rest")
-    more = page.locator('[data-mobile-slot="more"]')
-    more.click()
-    settle_bar(page)
-    assert_glass(page, ".mobile-lab-bar", "More open")
-    page.keyboard.press("Escape")
-    settle_bar(page)
-    assert_glass(page, ".mobile-lab-bar", "after More")
-    page.get_by_role("button", name="Create").click()
-    page.wait_for_timeout(700)
-    page.keyboard.press("Escape")
-    page.wait_for_timeout(600)
-    assert_glass(page, ".mobile-lab-bar", "after Create")
-    page.get_by_role("button", name="Filter").click()
-    page.wait_for_timeout(700)
-    assert_glass(page, ".mobile-lab-bar", "top menu open")
-    page.keyboard.press("Escape")
-    page.wait_for_timeout(600)
-    assert_glass(page, ".mobile-lab-top-actions", "after the top menu")
-    print("Glass: the bar, the More menu and the top capsule keep their backdrop blur at rest, open and after each menu", flush=True)
+    theme = page.locator(".mobile-lab-theme")
+    for mode in ["light", "dark"]:
+        # System is the default theme, so the device preference picks the mode.
+        page.emulate_media(color_scheme=mode)
+        page.goto(BASE + ROUTE)
+        heading(page, "Inbox")
+        expect(theme).to_have_class("mobile-lab-theme dark" if mode == "dark" else "mobile-lab-theme")
+        page.wait_for_timeout(300)
+        assert_glass(page, ".mobile-lab-bar", f"{mode} at rest")
+        assert_glass(page, ".mobile-lab-top-actions", f"{mode} at rest")
+        assert_glass(page, ".mobile-lab-chrome > .mobile-lab-create", f"{mode} at rest")
+        page.locator('[data-mobile-slot="more"]').click()
+        settle_bar(page)
+        assert_glass(page, ".mobile-lab-bar", f"{mode} More open")
+        page.keyboard.press("Escape")
+        settle_bar(page)
+        assert_glass(page, ".mobile-lab-bar", f"{mode} after More")
+        page.get_by_role("button", name="Create").click()
+        page.wait_for_timeout(700)
+        assert_glass(page, ".mobile-lab-create-positioner .mobile-lab-morph-surface", f"{mode} Create open")
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(600)
+        assert_glass(page, ".mobile-lab-bar", f"{mode} after Create")
+        page.get_by_role("button", name="Filter").click()
+        page.wait_for_timeout(700)
+        assert_glass(page, ".mobile-lab-menu-positioner .mobile-lab-morph-surface", f"{mode} top menu open")
+        assert_glass(page, ".mobile-lab-bar", f"{mode} top menu open")
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(600)
+        assert_glass(page, ".mobile-lab-top-actions", f"{mode} after the top menu")
+    page.emulate_media(color_scheme="light")
+    print("Glass: the bar, More, Create and the top menus use shadcn's translucent surface and keep their backdrop blur at rest, open and after each menu, in light and dark", flush=True)
 
 
 def verify_indicator_motion(page: Page) -> None:
@@ -1034,9 +1052,10 @@ def verify_appearance(page: Page) -> None:
         bar_link(page, "Reviews").click()
         active(page, "reviews")
         evidence(page, f"390x844-{mode}-primary-selected")
-        # The selection must read against the glass bar at a glance in both modes.
+        # The selection must read against the glass bar at a glance in both modes. With shadcn's
+        # translucent highlight (foreground at 10%) it is darker than the bar in light and lighter in dark.
         levels = page.evaluate(SURFACE_LEVELS)
-        assert levels["indicator"] - levels["bar"] >= (6 if mode == "light" else 18), (mode, levels)
+        assert abs(levels["indicator"] - levels["bar"]) >= 18, (mode, levels)
         assert levels["bar"] - levels["page"] >= (-30 if mode == "light" else 10), (mode, levels)
         more.click()
         expanded = page.locator('.mobile-lab-bar[data-expanded="true"]')
