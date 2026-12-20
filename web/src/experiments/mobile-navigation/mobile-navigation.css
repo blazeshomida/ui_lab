@@ -800,17 +800,24 @@ li[data-customize-row] {
 }
 
 /* While the Create menu is open it takes the chrome's place: the bar and the button fade away. */
-.mobile-lab-chrome > .mobile-lab-bar,
+.mobile-lab-chrome > .mobile-lab-bar-frame,
 .mobile-lab-chrome > .mobile-lab-create {
   transition:
-    opacity 160ms ease,
-    scale 160ms ease;
+    opacity 200ms ease,
+    scale 200ms ease,
+    filter 200ms ease;
 }
 
-.mobile-lab-chrome[data-create-open="true"] > .mobile-lab-bar,
+/* The bar zooms out toward its centre and blurs, as it does for More; Create is covered by its menu. */
+.mobile-lab-chrome[data-create-open="true"] > .mobile-lab-bar-frame {
+  opacity: 0;
+  scale: 0.9;
+  filter: blur(6px);
+  pointer-events: none;
+}
+
 .mobile-lab-chrome[data-create-open="true"] > .mobile-lab-create {
   opacity: 0;
-  scale: 0.96;
   pointer-events: none;
 }
 
@@ -819,6 +826,8 @@ li[data-customize-row] {
 }
 
 .mobile-lab-create-menu {
+  --morph-size: 60px;
+  --morph-radius: 28px;
   min-width: 220px;
   max-width: var(--available-width);
   padding: 8px;
@@ -826,23 +835,80 @@ li[data-customize-row] {
   border-radius: 28px;
   background: var(--popover);
   color: var(--popover-foreground);
-  box-shadow: 0 16px 48px rgb(0 0 0 / 22%);
   outline: none;
-  transform-origin: var(--transform-origin);
+}
+
+/*
+ * Menus that grow out of their button: the popup starts clipped to the
+ * button's circle at the anchored corner and springs open to its full size,
+ * the way More grows out of the bar. The shadow sits on the positioner so the
+ * clip doesn't cut it off.
+ */
+.mobile-lab-morph-positioner {
+  filter: drop-shadow(0 16px 32px rgb(0 0 0 / 20%));
+}
+
+.mobile-lab-morph {
+  --morph-corner: inset(
+    calc(100% - var(--morph-size)) 0 0 calc(100% - var(--morph-size)) round
+      calc(var(--morph-size) / 2)
+  );
+  --morph-shift: 6px;
+  clip-path: inset(0 round var(--morph-radius));
+  box-shadow: none;
+  transform-origin: right bottom;
   transition:
-    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    scale 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    clip-path 540ms var(--mobile-spring),
+    scale 540ms var(--mobile-spring);
 }
 
-.mobile-lab-create-menu[data-starting-style],
-.mobile-lab-create-menu[data-ending-style] {
+.mobile-lab-morph[data-morph="top-end"] {
+  --morph-corner: inset(
+    0 0 calc(100% - var(--morph-size)) calc(100% - var(--morph-size)) round
+      calc(var(--morph-size) / 2)
+  );
+  --morph-shift: -6px;
+  transform-origin: right top;
+}
+
+.mobile-lab-morph[data-starting-style],
+.mobile-lab-morph[data-ending-style] {
+  clip-path: var(--morph-corner);
+  scale: 0.96;
+}
+
+/* Closing folds back into the button, then fades as the button returns. */
+.mobile-lab-morph[data-ending-style] {
   opacity: 0;
-  scale: 0.85;
+  transition:
+    clip-path 260ms cubic-bezier(0.4, 0, 0.2, 1),
+    scale 260ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 100ms ease-in 180ms;
 }
 
-.mobile-lab-create-menu[data-ending-style] {
-  transition-duration: 140ms;
-  transition-timing-function: ease-in;
+.mobile-lab-morph > * {
+  transition:
+    opacity 240ms ease-out,
+    filter 300ms ease-out,
+    translate 420ms var(--mobile-spring);
+  transition-delay: calc(60ms + var(--i, 0) * 28ms);
+}
+
+.mobile-lab-morph[data-starting-style] > * {
+  opacity: 0;
+  filter: blur(4px);
+  translate: 0 var(--morph-shift);
+}
+
+.mobile-lab-morph[data-ending-style] > * {
+  opacity: 0;
+  transition-duration: 100ms;
+  transition-delay: 0ms;
+}
+
+.mobile-lab-top-menu {
+  --morph-size: 40px;
+  --morph-radius: 20px;
 }
 
 .mobile-lab-create-item {
@@ -1114,8 +1180,33 @@ li[data-customize-row] {
   .mobile-lab-theme .mobile-lab-sheet-backdrop[data-mobile-backdrop],
   .mobile-lab-theme .mobile-lab-bar,
   .mobile-lab-theme .mobile-lab-bar .mobile-lab-slot,
-  .mobile-lab-theme .mobile-lab-create,
-  .mobile-lab-theme .mobile-lab-create-menu {
+  .mobile-lab-theme .mobile-lab-bar-frame,
+  .mobile-lab-theme .mobile-lab-create {
     transition-duration: 0ms;
+  }
+
+  /* Menus that grow out of a button only fade; rows appear with them. */
+  .mobile-lab-theme .mobile-lab-morph {
+    transition: opacity 150ms ease;
+  }
+
+  .mobile-lab-theme .mobile-lab-morph[data-starting-style],
+  .mobile-lab-theme .mobile-lab-morph[data-ending-style] {
+    clip-path: inset(0 round var(--morph-radius));
+    scale: none;
+    opacity: 0;
+  }
+
+  .mobile-lab-theme .mobile-lab-chrome[data-create-open="true"] > .mobile-lab-bar-frame {
+    scale: none;
+    filter: none;
+  }
+
+  .mobile-lab-theme .mobile-lab-morph > *,
+  .mobile-lab-theme .mobile-lab-expanded .mobile-lab-expanded-header,
+  .mobile-lab-theme .mobile-lab-expanded .mobile-lab-menu-link {
+    filter: none;
+    translate: none;
+    transition: none;
   }
 }
