@@ -11,6 +11,9 @@ export function App() {
       <Link className="w-fit underline underline-offset-4" to="/experiments/navigation">
         Explore navigation experiments
       </Link>
+      <Link className="w-fit underline underline-offset-4" to="/experiments/mobile-navigation">
+        Explore mobile navigation
+      </Link>
     </main>
   );
 }
