@@ -1,5 +1,6 @@
 import type { MobileDestination } from "./destinations";
 import type { MenuSheet } from "./OverflowMenu";
+import type { Transition } from "motion/react";
 import type { FocusEvent, MouseEvent } from "react";
 
 import { Link, useRouter } from "@tanstack/react-router";
@@ -12,17 +13,44 @@ import { barDestinations, slotFor } from "./navigation-preferences";
 import { CustomizeSheet, WorkspaceSheet } from "./NavigationSheets";
 import { DestinationMenu, MoreButton } from "./OverflowMenu";
 
-// Bar geometry and motion follow Blaze's reference: the bar's own glass
-// surface grows into the menu on a layout spring while the tabs crossfade out.
+// Bar geometry and motion follow Blaze's reference and Linear's recording: the
+// bar's own glass surface pinches toward its centre while the tabs shrink and
+// blur away, then springs up into the menu, whose rows sharpen in turn.
 const barHeight = 60;
 const barRadius = 30;
 const expandedRadius = 32;
 const expandedPadding = 10;
 /** Space kept above the expanded bar, as in the reference. */
 const viewportMargin = 100;
-const layoutSpring = { type: "spring", stiffness: 340, damping: 34, mass: 1 } as const;
-const crossfade = { duration: 0.16 } as const;
+/** How far the surface pinches in, as a share of the bar's width. */
+const pinchWidth = "66%";
+const pinchHold = "70%";
+/** A slightly bouncy spring: the menu grows a little past its height and settles. */
+const growSpring = { type: "spring", stiffness: 340, damping: 24, mass: 1 } as const;
+const settleSpring = { type: "spring", stiffness: 380, damping: 34, mass: 1 } as const;
+const tabsOut = { duration: 0.18, ease: [0.4, 0, 1, 1] } as const;
+const tabsIn = { duration: 0.24, delay: 0.12, ease: [0, 0, 0.2, 1] } as const;
+const menuIn = { duration: 0.24, delay: 0.1, ease: [0, 0, 0.2, 1] } as const;
+const menuOut = { duration: 0.12, ease: [0.4, 0, 1, 1] } as const;
+const fade = { duration: 0.15 } as const;
 const instant = { duration: 0 } as const;
+
+// Opening: the surface pinches in first, holds narrow while it starts to rise,
+// then widens back to the bar's width as the height springs past and settles.
+const surfaceOpen: Transition = {
+  width: {
+    duration: 0.6,
+    times: [0, 0.22, 0.42, 1],
+    ease: ["easeOut", "linear", [0.2, 0.9, 0.25, 1]],
+  },
+  height: { ...growSpring, delay: 0.12 },
+  borderRadius: { ...growSpring, delay: 0.12 },
+};
+const surfaceClose: Transition = {
+  width: { duration: 0.42, times: [0, 0.4, 1], ease: ["easeOut", [0.2, 0.9, 0.25, 1]] },
+  height: settleSpring,
+  borderRadius: settleSpring,
+};
 
 interface BottomNavigationProps {
   destination: MobileDestination | undefined;
@@ -146,77 +174,100 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
         // Presses outside the expanded bar dismiss it without reaching the page.
         <div className="mobile-lab-dismiss" data-mobile-dismiss="" aria-hidden="true" />
       ) : null}
-      <motion.div
-        ref={barRef}
-        className="mobile-lab-bar mobile-lab-glass"
-        data-expanded={menuOpen}
-        initial={false}
-        animate={{
-          height: menuOpen ? expandedHeight : barHeight,
-          borderRadius: menuOpen ? expandedRadius : barRadius,
-        }}
-        transition={reduceMotion ? instant : layoutSpring}
-      >
-        <LayoutGroup id={layoutGroupId}>
-          <motion.nav
-            aria-label="Mobile destinations"
-            className="mobile-lab-track"
-            inert={menuOpen}
-            aria-hidden={menuOpen}
-            initial={false}
-            animate={{ opacity: menuOpen ? 0 : 1, scale: menuOpen ? 0.96 : 1 }}
-            transition={reduceMotion ? instant : crossfade}
-          >
-            {tabs.map(({ id, label, to, icon: Icon }) => (
-              <Link
-                key={id}
-                to={to}
-                activeOptions={{ exact: true, includeSearch: false, includeHash: false }}
-                className="mobile-lab-slot"
-                data-mobile-slot={id}
-                data-selected={activeSlot === id}
-              >
-                {activeSlot === id && indicator}
-                <Icon aria-hidden="true" size={22} strokeWidth={1.8} />
-                <span className="sr-only">{label}</span>
-              </Link>
-            ))}
-            <MoreButton
-              ref={moreRef}
-              current={activeSlot === "more" ? destination : undefined}
-              // The bar morphs into the menu, so the indicator stays on the route's slot
-              // until a new destination is chosen.
-              indicator={activeSlot === "more" ? indicator : null}
-              open={menuOpen}
-              menuId={menuId}
-              onToggle={() => setMenuOpen((open) => !open)}
-            />
-          </motion.nav>
-        </LayoutGroup>
+      {/* The frame holds the bar's place in the row, so Create stays put while the surface pinches. */}
+      <div className="mobile-lab-bar-frame">
         <motion.div
-          ref={panelRef}
-          id={menuId}
-          className="mobile-lab-expanded"
-          tabIndex={-1}
-          inert={!menuOpen}
-          aria-hidden={!menuOpen}
+          ref={barRef}
+          className="mobile-lab-bar mobile-lab-glass"
+          data-expanded={menuOpen}
           initial={false}
-          style={{ visibility: panelHidden ? "hidden" : "visible" }}
-          animate={{ opacity: menuOpen ? 1 : 0, y: menuOpen ? 0 : 8 }}
-          transition={reduceMotion ? instant : crossfade}
-          onAnimationComplete={() => {
-            if (!menuOpen) setPanelHidden(true);
+          animate={{
+            width: reduceMotion
+              ? "100%"
+              : menuOpen
+                ? ["100%", pinchWidth, pinchHold, "100%"]
+                : ["100%", "84%", "100%"],
+            height: menuOpen ? expandedHeight : barHeight,
+            borderRadius: menuOpen ? expandedRadius : barRadius,
           }}
-          onBlur={closeWhenFocusLeaves}
+          transition={reduceMotion ? instant : menuOpen ? surfaceOpen : surfaceClose}
         >
-          <DestinationMenu
-            headerRef={headerRef}
-            listRef={listRef}
-            onNavigate={() => setMenuOpen(false)}
-            onOpenSheet={openSheet}
-          />
+          <LayoutGroup id={layoutGroupId}>
+            <motion.nav
+              aria-label="Mobile destinations"
+              className="mobile-lab-track"
+              inert={menuOpen}
+              aria-hidden={menuOpen}
+              initial={false}
+              animate={
+                reduceMotion
+                  ? { opacity: menuOpen ? 0 : 1 }
+                  : {
+                      opacity: menuOpen ? 0 : 1,
+                      scale: menuOpen ? 0.7 : 1,
+                      filter: menuOpen ? "blur(6px)" : "blur(0px)",
+                    }
+              }
+              transition={reduceMotion ? fade : menuOpen ? tabsOut : tabsIn}
+            >
+              {tabs.map(({ id, label, to, icon: Icon }) => (
+                <Link
+                  key={id}
+                  to={to}
+                  activeOptions={{ exact: true, includeSearch: false, includeHash: false }}
+                  className="mobile-lab-slot"
+                  data-mobile-slot={id}
+                  data-selected={activeSlot === id}
+                >
+                  {activeSlot === id && indicator}
+                  <Icon aria-hidden="true" size={22} strokeWidth={1.8} />
+                  <span className="sr-only">{label}</span>
+                </Link>
+              ))}
+              <MoreButton
+                ref={moreRef}
+                current={activeSlot === "more" ? destination : undefined}
+                // The bar morphs into the menu, so the indicator stays on the route's slot
+                // until a new destination is chosen.
+                indicator={activeSlot === "more" ? indicator : null}
+                open={menuOpen}
+                menuId={menuId}
+                onToggle={() => setMenuOpen((open) => !open)}
+              />
+            </motion.nav>
+          </LayoutGroup>
+          <motion.div
+            ref={panelRef}
+            id={menuId}
+            className="mobile-lab-expanded"
+            tabIndex={-1}
+            inert={!menuOpen}
+            aria-hidden={!menuOpen}
+            initial={false}
+            style={{ visibility: panelHidden ? "hidden" : "visible" }}
+            animate={
+              reduceMotion
+                ? { opacity: menuOpen ? 1 : 0 }
+                : {
+                    opacity: menuOpen ? 1 : 0,
+                    filter: menuOpen ? "blur(0px)" : "blur(8px)",
+                  }
+            }
+            transition={reduceMotion ? fade : menuOpen ? menuIn : menuOut}
+            onAnimationComplete={() => {
+              if (!menuOpen) setPanelHidden(true);
+            }}
+            onBlur={closeWhenFocusLeaves}
+          >
+            <DestinationMenu
+              headerRef={headerRef}
+              listRef={listRef}
+              onNavigate={() => setMenuOpen(false)}
+              onOpenSheet={openSheet}
+            />
+          </motion.div>
         </motion.div>
-      </motion.div>
+      </div>
       <CreateMenu open={createOpen} onOpenChange={setCreateOpen} />
       <WorkspaceSheet
         open={sheet === "workspaces"}

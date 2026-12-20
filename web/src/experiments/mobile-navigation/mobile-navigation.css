@@ -1,5 +1,48 @@
 /* Experiment-local appearance root. Portaled overlays render inside it. */
 .mobile-lab-theme {
+  /* A sampled spring (stiffness 340, damping 24): it passes its target by about 7% and settles in 530ms. */
+  --mobile-spring: linear(
+    0,
+    0.027,
+    0.096,
+    0.193,
+    0.305,
+    0.422,
+    0.536,
+    0.643,
+    0.739,
+    0.822,
+    0.892,
+    0.948,
+    0.991,
+    1.023,
+    1.045,
+    1.059,
+    1.066,
+    1.068,
+    1.065,
+    1.06,
+    1.054,
+    1.046,
+    1.038,
+    1.03,
+    1.023,
+    1.017,
+    1.011,
+    1.007,
+    1.003,
+    1,
+    0.998,
+    0.997,
+    0.996,
+    0.996,
+    0.996,
+    0.996,
+    0.997,
+    0.998,
+    0.999,
+    1
+  );
   --mobile-glass: color-mix(in oklch, var(--muted) 88%, transparent);
   --mobile-indicator: var(--background);
   --mobile-row-height: 54px;
@@ -544,16 +587,28 @@ li[data-customize-row] {
   z-index: -1;
 }
 
-.mobile-lab-bar {
+/* Three tabs plus More, shrinking to fit narrow screens. The menu shares this width. */
+.mobile-lab-bar-frame {
   --mobile-slot-width: 72px;
   position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  /* Three tabs plus More, shrinking to fit narrow screens. The menu shares this width. */
   flex: 0 1 auto;
   width: calc(4 * var(--mobile-slot-width) + 10px);
   min-width: 0;
   height: 60px;
+  transform-origin: 50% 100%;
+}
+
+/* The glass surface sits on the frame's bottom edge, centred, so it pinches toward its own centre. */
+.mobile-lab-bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  height: 60px;
+  margin-inline: auto;
   border-radius: 30px;
 }
 
@@ -591,6 +646,63 @@ li[data-customize-row] {
   padding-top: 4px;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* Rows sharpen in one after another as the menu grows; --i comes from .mobile-lab-stagger. */
+.mobile-lab-expanded-header,
+.mobile-lab-expanded .mobile-lab-menu-link {
+  transition:
+    opacity 120ms ease-in,
+    filter 120ms ease-in,
+    translate 120ms ease-in;
+}
+
+.mobile-lab-expanded[aria-hidden="true"] .mobile-lab-expanded-header,
+.mobile-lab-expanded[aria-hidden="true"] .mobile-lab-menu-link {
+  opacity: 0;
+  filter: blur(4px);
+  translate: 0 6px;
+}
+
+.mobile-lab-expanded[aria-hidden="false"] .mobile-lab-expanded-header,
+.mobile-lab-expanded[aria-hidden="false"] .mobile-lab-menu-link {
+  transition:
+    opacity 260ms ease-out,
+    filter 320ms ease-out,
+    translate 480ms var(--mobile-spring);
+  transition-delay: calc(120ms + var(--i, 0) * 28ms);
+}
+
+/* Each child's place in a staggered list, for transition delays. */
+.mobile-lab-stagger > :nth-child(1) {
+  --i: 1;
+}
+.mobile-lab-stagger > :nth-child(2) {
+  --i: 2;
+}
+.mobile-lab-stagger > :nth-child(3) {
+  --i: 3;
+}
+.mobile-lab-stagger > :nth-child(4) {
+  --i: 4;
+}
+.mobile-lab-stagger > :nth-child(5) {
+  --i: 5;
+}
+.mobile-lab-stagger > :nth-child(6) {
+  --i: 6;
+}
+.mobile-lab-stagger > :nth-child(7) {
+  --i: 7;
+}
+.mobile-lab-stagger > :nth-child(8) {
+  --i: 8;
+}
+.mobile-lab-stagger > :nth-child(9) {
+  --i: 9;
+}
+.mobile-lab-stagger > :nth-child(n + 10) {
+  --i: 10;
 }
 
 /* The current row uses the indicator's fill, which reads on the light glass. */
