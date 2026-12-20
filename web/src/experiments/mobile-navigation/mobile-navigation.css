@@ -687,10 +687,13 @@ li[data-customize-row] {
   user-select: none;
 }
 
-/* Press-and-slide: the indicator leaves its slot and follows the finger. */
-.mobile-lab-scrub-indicator {
+/*
+ * Press-and-slide: the indicator leaves its slot and follows the finger. Its
+ * pill radius is set inline (BottomNavigation.tsx), because .mobile-lab-indicator
+ * inherits its radius from the slot and the track has none.
+ */
+.mobile-lab-indicator.mobile-lab-scrub-indicator {
   inset: 0 auto 0 0;
-  border-radius: 999px;
 }
 
 .mobile-lab-slot svg,
