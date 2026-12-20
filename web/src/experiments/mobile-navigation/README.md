@@ -1,11 +1,13 @@
 # Mobile navigation — Phase 1
 
-A mobile-first Fieldnotes mock workspace, inspired by the interaction pattern of a three-destination bar, overflow and detached create action. The visual treatment is original. No real data or writes.
+A mobile-first Fieldnotes mock workspace modeled on the Linear iOS navigation pattern Blaze referenced: a floating bar with three tabs and a More slot, a detached create action, an All destinations menu and customizable tabs. Labels and icons are generic; no proprietary assets. No real data or writes.
 
-- Entry: `/experiments/mobile-navigation` (Home).
-- Children: `/inbox`, `/activity`, `/search`, `/settings` relative to the entry.
-- Use More to visit Search and Settings. Create opens a partial-height action sheet with mock actions. Settings lists the full-height composer and the compact and long partial sheets as presentation examples.
-- The page toolbar's appearance button switches this experiment between light (default) and dark for the session. The lab-wide theme is unchanged.
+- Entry: `/experiments/mobile-navigation` (Inbox). Children: `reviews`, `my-issues`, `favorites`, `drafts`, `workspace`, `teams`, `settings`, `search`, plus pushed `settings/tabs` and `settings/notifications` pages.
+- The bar is icon-only. The first three visible destinations are tabs; the fourth slot shows a chevron, or the current destination's icon with a small chevron when that destination lives under More.
+- More lists every visible destination (Settings stays reachable even when hidden). Its header opens a Workspaces sheet and a full-height Customize sheet.
+- Settings: Workspace (same sheet), Notifications (pushed blank page), Display (Light, Dark or Automatic; Light by default), Customize tabs (pushed page), presentation examples, and disabled placeholders for outbound links and Log out.
+- Customize: the same list component renders in the More sheet and on the Settings page. Drag the grip (Motion `Reorder`) or use Arrow Up/Down on it; hide or show with the eye button; at least one destination stays visible; Reset restores the default. Changes apply to the bar and More immediately and last for the session only. A hidden destination reached through history keeps More selected until you leave it.
+- Create opens a partial-height action sheet with mock actions.
 
 ## Decisions and boundaries
 
@@ -14,12 +16,13 @@ A mobile-first Fieldnotes mock workspace, inspired by the interaction pattern of
 - Motion 15.0.3 (the only new app dependency) owns the shared-layout indicator within a scoped LayoutGroup, with a 240ms non-overshooting easing and zero duration for reduced motion. The parent layout is lazy loaded to keep the animation implementation off the initial load of unrelated experiments. Existing router scroll restoration is unchanged.
 - CSS owns the modal surface translation. The fixed, clipped Dialog.Viewport prevents scrolling to the translated popup; explicit initial focus targets the popup, not a field. Base UI manages focus, modal isolation, dismissal and animation presence. Both variants translate by their own height, enter in 280ms using cubic-bezier(0.2, 0.8, 0.2, 1) and exit in 200ms using cubic-bezier(0.4, 0, 1, 1). Reduced motion removes the transition. Full uses 100dvh (100vh fallback); partial is content-sized and viewport-clamped, with an independently scrolling body. The shell reserves chrome clearance and applies safe-area insets without modifying global styles.
 - Visual refinement (review on `973d64d`): the reference archive's reconstructed Linear-inspired demo and saved V2.5 sheet fixture set the direction, not pixel parity. Changes are local CSS and composition:
-  - Appearance: an experiment-local `dark` class on `.mobile-lab-theme`, light by default (Blaze's choice; the reference starts dark). Base UI Popover and Dialog portal into a container inside that root, so overlays get the same tokens. Inter and the Base Vega preset stay global.
+  - Appearance: an experiment-local `dark` class on `.mobile-lab-theme`, light by default (Blaze's choice; the reference starts dark), now chosen from Settings > Display. Base UI Popover and Dialog portal into a container inside that root, so overlays get the same tokens. Inter and the Base Vega preset stay global.
   - Floating chrome: a translucent muted pill (`color-mix` 88%, 24px blur, border, soft shadow) and a 60px circular Create sharing that surface. Inactive slots use the muted foreground. The Motion indicator is unchanged apart from fill: `--background` in light and `--accent` in dark, because muted and accent share a value in both presets and an accent indicator disappears on the light bar.
   - More: 270px popover with a Destinations header and accent current row. Keyboard opens still focus the first destination; pointer opens focus the popup so no row looks highlighted.
   - Sheets: compact centered title, leading circular close, full-width header divider, no subtitle (kept as a visually hidden description) or Done footer, 28px partial radius, partial capped at 80% of the viewport, 48% backdrop. Timing follows V2.5: full 380ms entry / 280ms exit, partial 300ms / 220ms, entry `cubic-bezier(0.22, 1, 0.36, 1)`, exit `cubic-bezier(0.4, 0, 1, 1)`, backdrop about 85% of the sheet duration. CSS still owns the transform.
-  - Pages: the layout renders the title beside the appearance button; content uses grouped muted rows with muted section labels.
-- The shared procedural navigation experiment is not involved. Tab customization/reordering, persistence, gestures, nested sheets, page transitions, adaptive larger-screen compositions and registry extraction are deferred.
+  - Pages: the layout renders the large title (or a back button and inline title on pushed pages); content uses grouped muted rows with muted section labels.
+- Linear reference pass (Blaze's 12 iOS screenshots): one `NavigationPreferences` value (order plus hidden set) lives in the layout's experiment context; `navigation-preferences.ts` derives the bar, More and the selected slot as pure functions. A pointer drag reorders a local draft and commits on release so the bar does not reshuffle under the finger. Sheets opened from More wait for the popover's `onOpenChangeComplete` before opening, so only one overlay owns focus, and return focus to More. The Display row is a Base UI Menu radio group that replaces the earlier toolbar toggle.
+- The shared procedural navigation experiment is not involved. Persistence of tab preferences, sheet gestures, nested sheets, page transitions, adaptive larger-screen compositions and registry extraction are deferred.
 
 ## Verification
 
@@ -46,4 +49,6 @@ Local Playwright's CDN download was blocked, so an isolated `@sparticuz/chromium
 
 Visual refinement verification (Node 24.24.0 / pnpm 11.25.0, local Chromium 158.0.8127.0 from `@sparticuz/chromium@158.0.1`): `pnpm run ready` passed (47/47 tests, existing Button Fast Refresh warning only); `mobile_navigation.py` passed all three viewports, indicator motion, matched light/dark captures with portaled overlays inside the theme root, safe areas and reduced motion; unchanged `navigation.py` passed with the local executable substituted at launch. The harness now captures `390x844-{light,dark}-{default,primary-selected,overflow-open,overflow-selected,create,full}` screenshots. Still emulated Chromium only.
 
-Next: review the refined PR and its CI evidence, then validate on a physical mobile device. Customization (customize sheet, Settings navigation tabs page, show/hide, reorder) is a separate Phase 2 PR.
+Linear reference pass verification (same toolchain): `pnpm run ready` passed (56/56 tests); `mobile_navigation.py` passed all routes and reloads, More header sheets with focus return, pushed Settings pages, the Display menu, keyboard and pointer reorder, hide/show shared between sheet and page, reset, matched light/dark captures, safe areas and reduced motion; `navigation.py` passed unchanged.
+
+Next: review the PR and its CI evidence, then validate on a physical mobile device (touch drag, VoiceOver and Safari are unverified).
