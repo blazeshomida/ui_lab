@@ -91,7 +91,7 @@ export function DestinationMenu({
         </button>
       </header>
       <nav aria-label="All destinations" className="mobile-lab-expanded-list">
-        <div ref={listRef}>
+        <div ref={listRef} className="mobile-lab-stagger">
           {menuDestinations(preferences).map(({ id, label, to, icon: Icon }) => (
             <Link
               key={id}
