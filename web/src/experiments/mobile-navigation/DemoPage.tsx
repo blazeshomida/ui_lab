@@ -12,13 +12,7 @@ import {
   useAppearance,
   usePortalContainer,
 } from "./experiment-context";
-import {
-  FullSheetExample,
-  PartialSheetExample,
-  WorkspaceAvatar,
-  WorkspaceSheet,
-  workspaceName,
-} from "./NavigationSheets";
+import { WorkspaceAvatar, WorkspaceSheet, workspaceName } from "./NavigationSheets";
 
 const pageItems = {
   inbox: { label: "Waiting for you", items: ["Design review", "Draft feedback", "New reference"] },
@@ -169,12 +163,6 @@ function SettingsPage() {
           <span>Customize tabs</span>
           <ChevronRight aria-hidden="true" className="mobile-lab-row-chevron" />
         </Link>
-      </div>
-      <h2 className="mobile-lab-section-label">Presentation examples</h2>
-      <div className="mobile-lab-group">
-        <FullSheetExample />
-        <PartialSheetExample />
-        <PartialSheetExample long />
       </div>
       {/* Placeholders for the reference's outbound links; nothing to open in a demo. */}
       <div className="mobile-lab-group">

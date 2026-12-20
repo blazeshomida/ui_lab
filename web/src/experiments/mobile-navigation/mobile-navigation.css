@@ -865,6 +865,7 @@ li[data-customize-row] {
 }
 
 .mobile-lab-sheet {
+  position: relative;
   --sheet-pad-left: max(16px, env(safe-area-inset-left, 0px));
   --sheet-pad-right: max(16px, env(safe-area-inset-right, 0px));
   display: flex;
@@ -912,6 +913,22 @@ li[data-customize-row] {
   transition-duration: 280ms;
 }
 
+/* The grabber bar from the reference sheets, centred above the header. */
+.mobile-lab-sheet-grabber {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 36px;
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--foreground) 22%, transparent);
+  transform: translateX(-50%);
+}
+
+.mobile-lab-sheet[data-mobile-sheet="full"] .mobile-lab-sheet-grabber {
+  top: calc(max(16px, env(safe-area-inset-top, 0px)) - 11px);
+}
+
 /* Compact centered header; its divider spans the sheet edge to edge. */
 .mobile-lab-sheet-header {
   flex: none;
@@ -937,32 +954,6 @@ li[data-customize-row] {
   padding: 16px 4px 4px;
   margin-inline: -4px;
   font-size: 15px;
-}
-
-.mobile-lab-sheet-text {
-  padding: 4px 8px;
-  color: var(--muted-foreground);
-}
-
-.mobile-lab-field {
-  display: grid;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 550;
-  margin-bottom: 16px;
-}
-
-.mobile-lab-field input,
-.mobile-lab-field textarea {
-  width: 100%;
-  min-height: 44px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--muted);
-  color: var(--foreground);
-  font-size: 16px;
-  font-weight: 400;
 }
 
 /* Specific enough to override each variant's duration. */
