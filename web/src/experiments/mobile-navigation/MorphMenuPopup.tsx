@@ -76,7 +76,8 @@ export function MorphMenuPopup({
           "--sr": cornerGrowTransition,
         },
       );
-      animate(content, { ...contentShown }, contentIn);
+      // The content isn't an ancestor of any glass, so its blur can rest at 0px.
+      animate(content, { opacity: contentShown.opacity, filter: contentShown.filter }, contentIn);
     } else {
       animate(
         popup,
