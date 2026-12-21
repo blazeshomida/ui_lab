@@ -217,7 +217,9 @@ overrides:
 
 importers:
 
-  .:
+  .: {}
+
+  web:
     dependencies:
       '@base-ui/react':
         specifier: ^1.9.0
