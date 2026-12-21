@@ -2,10 +2,12 @@
 
 ## Project and boundaries
 
-UI Lab is an independent playground for general UI, interaction, motion and visualization experiments. The initial SPA is in `web/`; keep it client-side and deployment-agnostic. The repository root is a pnpm workspace, so later apps can sit beside it. Do not assume experiments must become reusable components or impose one design system on them.
+UI Lab is an independent playground for general UI, interaction, motion and visualization experiments. The initial SPA is in `web/`; keep it client-side and deployment-agnostic. The repository root is a pnpm workspace: the lab is served at `/` and each todo template in `templates/` at `/templates/<name>/`. Do not assume experiments must become reusable components or impose one design system on them.
 
 - The root `package.json`, `pnpm-workspace.yaml` and `pnpm-lock.yaml` own the workspace, the pnpm version, the Vite+ catalog and the single lockfile. Root scripts only delegate to workspace packages.
-- `vercel.json` owns the hosting build: install with the root lockfile, run `pnpm build`, publish `dist`, and send unknown paths to the SPA's `index.html` for deep links. From the root, `pnpm build` builds every package and `scripts/collect-dist.mjs` copies `web/dist` to `dist`. App code stays host-agnostic.
+- `vercel.json` owns the hosting build: install with the root lockfile, run `pnpm build`, publish `dist`, and send each app's unknown paths to that app's `index.html` for deep links. From the root, `pnpm build` builds every package and `scripts/collect-dist.mjs` puts the lab at `dist/`, `templates/index.html` at `dist/templates/` and each template at `dist/templates/<name>/`. App code stays host-agnostic.
+- `templates/` holds working todo apps, distinct from the lab's one-off experiments. `templates/base/` is default shadcn (Base Vega, neutral, Inter, Lucide) with the lab's tooling; a new template starts as a copy of it and owns everything it copies, including its preset, components and tests. Share nothing between templates until a larger piece is worth extracting.
+- A template's path comes from `templateName` in its `src/app-path.ts` (Vite `base`, router `basepath`, storage key) and is repeated in `public/manifest.webmanifest` (`id`, `scope`, `start_url`); `app-path.test.tsx` checks they agree. When copying a template, change the folder, `templateName`, the manifest, the package name and add it to `templates/index.html`.
 - `web/src/experiments/` owns independent experiments, variations, fixtures, styles and tests. Keep implementation details local.
 - `web/src/router.tsx` owns code-based route definitions. Avoid a registration framework until actual experiments justify it.
 - `web/src/index.css` and `web/components.json` own Tailwind and the initial shadcn theme. Base UI primitives are optional for experiments.
@@ -27,7 +29,7 @@ Read relevant `skills/<name>/SKILL.md` entrypoints and pertinent references from
 
 ## Commands
 
-Use the declared pnpm version and Node 24. Install from the repository root; run the other commands from `web/`, or `pnpm build` and `pnpm run ready` from the root to run them in every workspace package.
+Use the declared pnpm version and Node 24. Install from the repository root; run the other commands from `web/` or a template's folder, or `pnpm build` and `pnpm run ready` from the root to run them in every workspace package and assemble `dist/`.
 
 | Task | Command |
 | --- | --- |

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "pnpm --recursive run build && node scripts/collect-dist.mjs",
-    "ready": "pnpm --recursive run ready"
+    "ready": "pnpm --recursive run ready && node scripts/collect-dist.mjs"
   },
   "devEngines": {
     "packageManager": {

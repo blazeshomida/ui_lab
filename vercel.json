@@ -3,5 +3,14 @@
   "installCommand": "pnpm install --frozen-lockfile",
   "buildCommand": "pnpm build",
   "outputDirectory": "dist",
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [
+    {
+      "source": "/templates/:name/:path*",
+      "destination": "/templates/:name/index.html"
+    },
+    {
+      "source": "/((?!templates(?:/|$)).*)",
+      "destination": "/index.html"
+    }
+  ]
 }
