@@ -12,7 +12,7 @@ UI Lab is an independent playground for general UI, interaction, motion and visu
 
 ## Shared engineering guidance
 
-Read relevant `skills/<name>/SKILL.md` entrypoints and pertinent references from [Skills at the reviewed revision](https://github.com/blazeshomida/skills/tree/fd5b3a903756d6b0b769b248ded59d2a6dff287a/skills). This is the revision used by the React starter and PropFit under the [approved reference-policy scope](https://github.com/blazeshomida/skills-private/blob/1268008a2dbf7adb23b33672825ab3c1d9b71afe/docs/migration/2026-12-14-authority-transition.md). Native installation is optional. If unavailable, follow local essentials and report material gaps.
+Read relevant `skills/<name>/SKILL.md` entrypoints and pertinent references from [Skills at the reviewed revision](https://github.com/blazeshomida/skills/tree/fd5b3a903756d6b0b769b248ded59d2a6dff287a/skills). This is the revision used by the React starter and PropFit under the [approved reference-policy scope](https://github.com/blazeshomida/skills/blob/1268008a2dbf7adb23b33672825ab3c1d9b71afe/docs/migration/2026-12-14-authority-transition.md). Native installation is optional. If unavailable, follow local essentials and report material gaps.
 
 | Work | Skills |
 | --- | --- |
