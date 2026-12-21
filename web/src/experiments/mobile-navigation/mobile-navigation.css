@@ -109,28 +109,9 @@
   color-scheme: light;
 }
 
+/* Dark mode uses shadcn's neutral tokens as they are; only the colour scheme changes. */
 .mobile-lab-theme.dark {
-  /*
-   * Dark surfaces sampled from Blaze's Linear iOS screenshots, scoped to the
-   * experiment: a near-black page, darker grouped rows, a grey glass bar and
-   * menu, and a clearly lighter grey selection. The global preset's dark muted
-   * and accent are the same grey, so its selection vanished on the bar.
-   */
-  --background: #0d0d0d;
-  --muted: #141414;
-  --muted-foreground: #a8a8a8;
-  --accent: #2c2c2c;
-  --popover: #1f1f1f;
-  --border: rgb(255 255 255 / 8%);
-  /* shadcn's 10% highlight is too faint for the selected tab on the dark bar, so the indicator alone is stronger. */
-  --mobile-indicator: color-mix(in oklch, var(--foreground) 15%, transparent);
   color-scheme: dark;
-}
-
-/* Sheets sit a step above the page, and their grouped rows a step above the sheet. */
-.mobile-lab-theme.dark .mobile-lab-sheet {
-  --background: #171717;
-  --muted: #1f1f1f;
 }
 
 .mobile-lab {
@@ -698,7 +679,7 @@ li[data-customize-row] {
   padding: 0 var(--sheet-pad-right) max(24px, env(safe-area-inset-bottom, 0px))
     var(--sheet-pad-left);
   border-radius: 28px 28px 0 0;
-  background: var(--background);
+  background: var(--popover);
   color: var(--foreground);
   outline: none;
   pointer-events: auto;

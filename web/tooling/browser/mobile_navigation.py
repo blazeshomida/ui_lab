@@ -1175,15 +1175,23 @@ SURFACE_LEVELS = """() => {
     canvas.width = canvas.height = 1;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     const page = getComputedStyle(document.querySelector('.mobile-lab-theme')).backgroundColor;
-    const level = (color) => {
+    // Paint each layer in order over the page, as the screen stacks them.
+    const level = (...colors) => {
         ctx.clearRect(0, 0, 1, 1);
-        ctx.fillStyle = page; ctx.fillRect(0, 0, 1, 1);
-        ctx.fillStyle = color; ctx.fillRect(0, 0, 1, 1);
+        for (const color of [page, ...colors]) { ctx.fillStyle = color; ctx.fillRect(0, 0, 1, 1); }
         const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
         return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
-    const bg = (selector) => getComputedStyle(document.querySelector(selector)).backgroundColor;
-    return { page: level(page), bar: level(bg('.mobile-lab-bar')), indicator: level(bg('[data-mobile-indicator]')) };
+    const style = (selector) => getComputedStyle(document.querySelector(selector));
+    const bar = style('.mobile-lab-bar');
+    return {
+        page: level(),
+        bar: level(bar.backgroundColor),
+        // The bar's 1px edge: its border painted over its own glass.
+        edge: level(bar.backgroundColor, bar.borderTopColor),
+        // The indicator sits on the bar, so it is measured over the bar's glass.
+        indicator: level(bar.backgroundColor, style('[data-mobile-indicator]').backgroundColor),
+    };
 }"""
 
 
@@ -1237,7 +1245,10 @@ def verify_appearance(page: Page) -> None:
         # translucent highlight (foreground at 10%) it is darker than the bar in light and lighter in dark.
         levels = page.evaluate(SURFACE_LEVELS)
         assert abs(levels["indicator"] - levels["bar"]) >= 18, (mode, levels)
-        assert levels["bar"] - levels["page"] >= (-30 if mode == "light" else 10), (mode, levels)
+        # In dark the neutral glass sits only a little above the page, so the bar's edge must carry it.
+        assert levels["bar"] - levels["page"] >= (-30 if mode == "light" else 6), (mode, levels)
+        assert mode == "light" or levels["edge"] - levels["page"] >= 20, (mode, levels)
+        print(f"{mode} levels: page {levels['page']:.0f}, bar {levels['bar']:.0f}, edge {levels['edge']:.0f}, indicator {levels['indicator']:.0f}", flush=True)
         more.click()
         expanded = page.locator('.mobile-lab-bar[data-expanded="true"]')
         expect(expanded).to_be_visible()
