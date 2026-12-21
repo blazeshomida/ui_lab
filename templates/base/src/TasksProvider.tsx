@@ -1,7 +1,7 @@
 import type { Task } from "./tasks";
 import type { ReactNode } from "react";
 
-import { useEffect, useMemo, useReducer } from "react";
+import { useEffect, useMemo, useReducer, useRef } from "react";
 
 import { storageKey } from "./app-path";
 import { parseTasks, tasksReducer } from "./tasks";
@@ -21,8 +21,12 @@ function loadTasks(): readonly Task[] {
 export function TasksProvider({ children }: { children: ReactNode }) {
   const [tasks, dispatch] = useReducer(tasksReducer, undefined, loadTasks);
   const value = useMemo(() => ({ tasks, dispatch }), [tasks]);
+  // The list last taken from storage. It's already saved, so writing it back would
+  // only wake the other tabs again.
+  const fromStorage = useRef<readonly Task[] | null>(null);
 
   useEffect(() => {
+    if (tasks === fromStorage.current) return;
     localStorage.setItem(storageKey, JSON.stringify(tasks));
   }, [tasks]);
 
@@ -31,7 +35,11 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       // A null key means another tab cleared all of this site's storage.
       if (event.storageArea !== localStorage) return;
       if (event.key !== storageKey && event.key !== null) return;
-      dispatch({ type: "replace", tasks: parseTasks(event.newValue) });
+      // Read what's saved now, not the event's value: when two tabs save at once,
+      // an event can arrive after a newer save and would bring back an older list.
+      const saved = parseTasks(localStorage.getItem(storageKey));
+      fromStorage.current = saved;
+      dispatch({ type: "replace", tasks: saved });
     }
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);

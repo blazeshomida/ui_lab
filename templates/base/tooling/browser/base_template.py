@@ -107,6 +107,31 @@ def verify_two_tabs(first: Page, second: Page) -> None:
     print("Two tabs: adds, deletes and completions in one tab show in the other and both survive a reload", flush=True)
 
 
+def verify_late_storage_event(first: Page, second: Page) -> None:
+    # Two tabs saving at once: storage already holds the newer list when an event
+    # with an older one arrives. The tab must show what's saved and write nothing.
+    newer = [{"id": "n", "title": "Newer save", "done": False, "list": "inbox"}]
+    older = [{"id": "o", "title": "Older save", "done": False, "list": "inbox"}]
+    first.evaluate(
+        """([key, newer, older]) => {
+            window.__writes = 0;
+            const setItem = Storage.prototype.setItem;
+            Storage.prototype.setItem = function (...args) { window.__writes += 1; return setItem.apply(this, args); };
+            setItem.call(localStorage, key, JSON.stringify(newer));
+            dispatchEvent(new StorageEvent("storage", {
+                key, newValue: JSON.stringify(older), storageArea: localStorage,
+            }));
+        }""",
+        [STORAGE_KEY, newer, older],
+    )
+    expect(first.get_by_role("checkbox", name="Newer save")).to_be_visible()
+    expect(first.get_by_role("checkbox", name="Older save")).to_have_count(0)
+    first.wait_for_timeout(500)
+    assert first.evaluate("() => window.__writes") == 0, "a list taken from storage was written back"
+    assert json.loads(second.evaluate(f"() => localStorage.getItem('{STORAGE_KEY}')")) == newer
+    print("Late storage event: the tab shows the newest save and writes nothing back", flush=True)
+
+
 def verify_home_screen_setup(page: Page) -> None:
     page.goto(BASE + ROUTE + "/")
     viewport = page.locator('meta[name="viewport"]').get_attribute("content") or ""
@@ -151,6 +176,7 @@ def main() -> None:
         for tab in (first, second):
             tab.on("pageerror", lambda error: errors.append(str(error)))
         verify_two_tabs(first, second)
+        verify_late_storage_event(first, second)
         context.close()
         page = browser.new_page(viewport={"width": 390, "height": 844})
         page.on("pageerror", lambda error: errors.append(str(error)))
