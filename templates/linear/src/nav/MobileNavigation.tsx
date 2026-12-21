@@ -125,7 +125,11 @@ export function MobileNavigation() {
                 <h1 className="min-w-0 text-3xl font-semibold tracking-tight">
                   {destination?.label}
                 </h1>
-                {destination ? <TopActions id={destination.id} label={destination.label} /> : null}
+                {destination ? (
+                  // Keyed by destination, so a menu left open by Back or Forward can't keep
+                  // the next page's capsule hidden.
+                  <TopActions key={destination.id} id={destination.id} label={destination.label} />
+                ) : null}
               </div>
             )}
           </header>

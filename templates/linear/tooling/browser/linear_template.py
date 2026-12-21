@@ -162,6 +162,23 @@ def verify_create_and_search(page: Page) -> None:
     print("Create opens a list with its field focused; More lists every destination; Search finds tasks", flush=True)
 
 
+def verify_top_actions_after_history(page: Page) -> None:
+    # A page's menu left open by Back must not keep the previous page's capsule hidden.
+    page.goto(BASE + ROUTE + "/completed")
+    tab(page, "Inbox").click()
+    page.wait_for_url(BASE + ROUTE + "/")
+    page.get_by_role("button", name="List actions").click()
+    expect(page.get_by_role("menu")).to_be_visible()
+    page.go_back()
+    page.wait_for_url(BASE + ROUTE + "/completed")
+    capsule = page.locator(".mobile-lab-top-actions")
+    expect(capsule).to_have_attribute("data-menu-open", "false")
+    expect(capsule).to_have_css("opacity", "1")
+    page.get_by_role("button", name="Completed actions").click()
+    expect(page.get_by_role("menuitem", name="Clear all completed")).to_be_visible()
+    print("Top actions: Back with a menu open leaves the next page's actions usable", flush=True)
+
+
 def verify_settings(page: Page) -> None:
     page.goto(BASE + ROUTE + "/settings")
     expect(heading(page, "Settings")).to_be_visible()
@@ -227,7 +244,12 @@ def main() -> None:
             page.on("pageerror", lambda error: errors.append(str(error)))
             verify_lists(page, width, height)
             page.close()
-        for check in (verify_create_and_search, verify_settings, verify_home_screen_setup):
+        for check in (
+            verify_create_and_search,
+            verify_top_actions_after_history,
+            verify_settings,
+            verify_home_screen_setup,
+        ):
             page = browser.new_page(viewport={"width": 390, "height": 844}, color_scheme="light")
             page.on("pageerror", lambda error: errors.append(str(error)))
             check(page)
