@@ -11,6 +11,7 @@ import { useRef, useState } from "react";
 import { usePortalContainer } from "./experiment-context";
 import { reducedFade, sourceHidden, sourceIn, sourceOut, sourceShown } from "./menu-motion";
 import { MorphMenuPopup } from "./MorphMenuPopup";
+import { ghostButtonClass } from "./styles";
 
 interface TopAction {
   label: string;
@@ -62,7 +63,7 @@ function TopActionMenu({ action, group, open, onOpenChange }: TopActionMenuProps
     <Menu.Root open={open} onOpenChange={(next) => onOpenChange(next)}>
       <Toolbar.Button
         render={<Menu.Trigger />}
-        className="mobile-lab-top-action"
+        className={ghostButtonClass("icon-lg", { glass: true }, "mobile-lab-top-action")}
         aria-label={action.label}
       >
         <Icon aria-hidden="true" />

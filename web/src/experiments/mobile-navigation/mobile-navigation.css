@@ -193,28 +193,6 @@
   pointer-events: none;
 }
 
-.mobile-lab-top-action {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--foreground);
-  cursor: pointer;
-}
-
-.mobile-lab-top-action svg {
-  width: 20px;
-  height: 20px;
-}
-
-.mobile-lab-top-action:hover,
-.mobile-lab-top-action[data-popup-open] {
-  background: var(--mobile-indicator);
-}
-
 .mobile-lab-top-action:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
@@ -232,35 +210,6 @@
   font-size: 17px;
   font-weight: 600;
   letter-spacing: 0;
-}
-
-.mobile-lab-back {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  flex: none;
-  border-radius: 999px;
-  color: var(--foreground);
-}
-
-.mobile-lab-back svg {
-  width: 22px;
-  height: 22px;
-}
-
-.mobile-lab-icon-button.mobile-lab-icon-button {
-  width: 44px;
-  height: 44px;
-  flex: none;
-  border-radius: 999px;
-  background: var(--muted);
-  color: var(--foreground);
-}
-
-.mobile-lab-icon-button svg {
-  width: 20px;
-  height: 20px;
 }
 
 .mobile-lab-page {
@@ -449,44 +398,6 @@ button.mobile-lab-row:disabled {
   font-size: 13px;
 }
 
-.mobile-lab-row-action {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  flex: none;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted-foreground);
-  cursor: pointer;
-}
-
-.mobile-lab-row-action:hover:not(:disabled) {
-  background: color-mix(in oklch, var(--foreground) 6%, transparent);
-}
-
-.mobile-lab-row-action:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-.mobile-lab-row-action:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: -2px;
-}
-
-.mobile-lab-row-action svg {
-  width: 19px;
-  height: 19px;
-}
-
-.mobile-lab-grip {
-  margin-left: -8px;
-  touch-action: none;
-  cursor: grab;
-}
-
 /*
  * Pinned and Other are one reorder list split into two cards: the rows carry
  * the card background, and "Other" sits between them as a section label.
@@ -538,34 +449,6 @@ button.mobile-lab-row:disabled {
   margin: 0;
 }
 
-.mobile-lab-section-info {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted-foreground);
-  cursor: pointer;
-}
-
-.mobile-lab-section-info svg {
-  width: 15px;
-  height: 15px;
-}
-
-.mobile-lab-section-info:hover,
-.mobile-lab-section-info[data-popup-open] {
-  background: color-mix(in oklch, var(--foreground) 7%, transparent);
-  color: var(--foreground);
-}
-
-.mobile-lab-section-info:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: -2px;
-}
-
 /* Above the sheets (40 and 41), so a hint opened inside the Customize sheet isn't hidden behind it. */
 .mobile-lab-hint-positioner {
   z-index: 50;
@@ -591,21 +474,6 @@ button.mobile-lab-row:disabled {
 li[data-customize-row] {
   position: relative;
   background: var(--muted);
-}
-
-/* shadcn's destructive button (button.tsx), sized like a grouped row. */
-.mobile-lab-reset {
-  width: 100%;
-  min-height: 44px;
-  margin-top: 16px;
-  border-radius: 14px;
-  font-size: 15px;
-  cursor: pointer;
-}
-
-.mobile-lab-reset:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
 }
 
 .mobile-lab-footer {
@@ -1049,40 +917,6 @@ li[data-customize-row] {
   outline-offset: -2px;
 }
 
-/* Expanded bar menu */
-.mobile-lab-workspace-button,
-.mobile-lab-expanded-icon {
-  display: inline-flex;
-  align-items: center;
-  min-height: 40px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
-.mobile-lab-workspace-button {
-  gap: 6px;
-  padding: 0 12px;
-  font-size: 15px;
-  font-weight: 550;
-}
-
-.mobile-lab-workspace-button svg {
-  color: var(--muted-foreground);
-}
-
-.mobile-lab-expanded-icon {
-  justify-content: center;
-  width: 40px;
-}
-
-.mobile-lab-workspace-button:hover,
-.mobile-lab-expanded-icon:hover {
-  background: var(--mobile-highlight);
-}
-
 .mobile-lab-workspace-button:focus-visible,
 .mobile-lab-expanded-icon:focus-visible,
 .mobile-lab-back:focus-visible {
@@ -1353,4 +1187,19 @@ li[data-customize-row] {
     translate: none;
     transition: none;
   }
+}
+
+/* Controls drawn smaller than 44px keep a 44px touch target with an invisible layer. */
+.mobile-lab-tap {
+  position: relative;
+}
+
+.mobile-lab-tap::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  translate: -50% -50%;
 }

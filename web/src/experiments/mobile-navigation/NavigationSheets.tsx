@@ -67,7 +67,11 @@ function NavigationSheet({
             <header className="mobile-lab-sheet-header">
               <Drawer.Close
                 render={
-                  <Button variant="ghost" size="icon-lg" className="mobile-lab-icon-button" />
+                  <Button
+                    variant="secondary"
+                    size="icon-lg"
+                    className="mobile-lab-icon-button mobile-lab-tap"
+                  />
                 }
                 aria-label="Close sheet"
               >
