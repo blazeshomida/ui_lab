@@ -36,7 +36,7 @@ export function CreateMenu({ open, onOpenChange }: CreateMenuProps) {
         ref={triggerRef}
         render={
           <Button
-            className="mobile-lab-create mobile-lab-glass"
+            className="mobile-lab-create mobile-lab-glass focus-visible:border-transparent focus-visible:ring-0"
             size="icon-lg"
             aria-label="Create"
           />

@@ -22,6 +22,7 @@ import {
   toggleHidden,
   toList,
 } from "./navigation-preferences";
+import { ghostButtonClass } from "./styles";
 
 const reorderSpring = { type: "spring", stiffness: 440, damping: 36 } as const;
 
@@ -81,7 +82,11 @@ function CustomizeRow({
       <button
         type="button"
         ref={(element) => register(`grip-${id}`, element)}
-        className="mobile-lab-row-action mobile-lab-grip"
+        className={ghostButtonClass(
+          "icon-lg",
+          {},
+          "mobile-lab-row-action mobile-lab-grip -ml-2 cursor-grab touch-none text-muted-foreground",
+        )}
         // Dragging a row by its grip reorders it rather than swiping the sheet away.
         data-base-ui-swipe-ignore=""
         aria-label={`Reorder ${label}, ${place}. Use arrow keys.`}
@@ -96,7 +101,7 @@ function CustomizeRow({
         <button
           type="button"
           ref={(element) => register(`show-${id}`, element)}
-          className="mobile-lab-row-action"
+          className={ghostButtonClass("icon-lg", {}, "mobile-lab-row-action text-muted-foreground")}
           aria-label={`Show ${label}`}
           onClick={() => onToggleHidden(id)}
         >
@@ -106,7 +111,7 @@ function CustomizeRow({
         <button
           type="button"
           ref={(element) => register(`hide-${id}`, element)}
-          className="mobile-lab-row-action"
+          className={ghostButtonClass("icon-lg", {}, "mobile-lab-row-action text-muted-foreground")}
           aria-label={`Hide ${label}`}
           disabled={hideDisabled}
           onClick={() => onToggleHidden(id)}
@@ -138,7 +143,11 @@ function SectionInfo({ section, label }: { section: keyof typeof sectionHints; l
   return (
     <Popover.Root>
       <Popover.Trigger
-        className="mobile-lab-section-info"
+        className={ghostButtonClass(
+          "icon-sm",
+          {},
+          "mobile-lab-section-info text-muted-foreground hover:text-foreground data-popup-open:text-foreground",
+        )}
         aria-label={`About ${label}`}
         data-section-info={section}
       >
@@ -354,7 +363,7 @@ export function DestinationOrderList() {
         type="button"
         variant="destructive"
         size="lg"
-        className="mobile-lab-reset"
+        className="mobile-lab-reset mt-4 w-full"
         onClick={() => {
           setDraft(null);
           apply(defaultPreferences);

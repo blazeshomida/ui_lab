@@ -8,6 +8,7 @@ import { BottomNavigation } from "./BottomNavigation";
 import { basePath, destinationForRoute, nestedPageForRoute } from "./destinations";
 import { ExperimentContext } from "./experiment-context";
 import { defaultPreferences } from "./navigation-preferences";
+import { ghostButtonClass } from "./styles";
 import { TopActions } from "./TopActions";
 import "./mobile-navigation.css";
 
@@ -60,7 +61,11 @@ export function MobileNavigation() {
               <div className="mobile-lab-toolbar mobile-lab-toolbar-nested">
                 <Link
                   to={`${basePath}/settings`}
-                  className="mobile-lab-back mobile-lab-glass"
+                  className={ghostButtonClass(
+                    "icon-lg",
+                    { glass: true },
+                    "mobile-lab-back mobile-lab-glass",
+                  )}
                   aria-label="Back to Settings"
                 >
                   <ChevronLeft aria-hidden="true" />

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useNavigationPreferences } from "./experiment-context";
 import { menuDestinations } from "./navigation-preferences";
 import { workspaceName } from "./NavigationSheets";
+import { ghostButtonClass } from "./styles";
 
 export type MenuSheet = "workspaces" | "customize";
 
@@ -83,7 +84,11 @@ export function DestinationMenu({
       <header ref={headerRef} className="mobile-lab-expanded-header">
         <button
           type="button"
-          className="mobile-lab-workspace-button"
+          className={ghostButtonClass(
+            "lg",
+            { glass: true },
+            "mobile-lab-workspace-button px-3 font-medium [&_svg]:text-muted-foreground",
+          )}
           aria-haspopup="dialog"
           aria-label={`Switch workspace, ${workspaceName}`}
           onClick={() => onOpenSheet("workspaces")}
@@ -93,7 +98,7 @@ export function DestinationMenu({
         </button>
         <button
           type="button"
-          className="mobile-lab-expanded-icon"
+          className={ghostButtonClass("icon-lg", { glass: true }, "mobile-lab-expanded-icon")}
           aria-haspopup="dialog"
           aria-label="Customize tabs"
           onClick={() => onOpenSheet("customize")}
