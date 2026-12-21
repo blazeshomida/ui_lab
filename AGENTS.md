@@ -5,7 +5,7 @@
 UI Lab is an independent playground for general UI, interaction, motion and visualization experiments. The initial SPA is in `web/`; keep it client-side and deployment-agnostic. The repository root is a pnpm workspace, so later apps can sit beside it. Do not assume experiments must become reusable components or impose one design system on them.
 
 - The root `package.json`, `pnpm-workspace.yaml` and `pnpm-lock.yaml` own the workspace, the pnpm version, the Vite+ catalog and the single lockfile. Root scripts only delegate to workspace packages.
-- `vercel.json` owns the hosting build: install and build from the root, publish `web/dist`, and send unknown paths to the SPA's `index.html` for deep links. App code stays host-agnostic.
+- `vercel.json` owns the hosting build: install with the root lockfile, run `pnpm build`, publish `dist`, and send unknown paths to the SPA's `index.html` for deep links. From the root, `pnpm build` builds every package and `scripts/collect-dist.mjs` copies `web/dist` to `dist`. App code stays host-agnostic.
 - `web/src/experiments/` owns independent experiments, variations, fixtures, styles and tests. Keep implementation details local.
 - `web/src/router.tsx` owns code-based route definitions. Avoid a registration framework until actual experiments justify it.
 - `web/src/index.css` and `web/components.json` own Tailwind and the initial shadcn theme. Base UI primitives are optional for experiments.
