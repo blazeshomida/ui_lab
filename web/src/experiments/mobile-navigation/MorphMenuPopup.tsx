@@ -1,6 +1,7 @@
 import type { ReactNode, RefObject } from "react";
 
 import { Menu } from "@base-ui/react/menu";
+import { cn } from "cn";
 import { useAnimate, useReducedMotion } from "motion/react";
 import { useLayoutEffect, useRef } from "react";
 
@@ -13,6 +14,7 @@ import {
   reducedFade,
   surfaceFold,
 } from "./menu-motion";
+import { menuContentClass } from "./styles";
 
 interface MorphMenuPopupProps {
   open: boolean;
@@ -91,7 +93,10 @@ export function MorphMenuPopup({
   return (
     <Menu.Popup ref={scope} className="mobile-lab-morph-popup" data-morph={corner} {...props}>
       <span className={`mobile-lab-morph-surface ${className}`} aria-hidden="true" />
-      <div ref={contentRef} className="mobile-lab-morph-content mobile-lab-stagger">
+      <div
+        ref={contentRef}
+        className={cn("mobile-lab-morph-content mobile-lab-stagger", menuContentClass)}
+      >
         {children}
       </div>
     </Menu.Popup>

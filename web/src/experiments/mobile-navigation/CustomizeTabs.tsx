@@ -2,7 +2,6 @@ import type { DestinationId } from "./destinations";
 import type { ListEntry, NavigationPreferences } from "./navigation-preferences";
 import type { KeyboardEvent, PointerEvent } from "react";
 
-import { Popover } from "@base-ui/react/popover";
 import { cn } from "cn";
 import { Eye, EyeOff, GripVertical, Info } from "lucide-react";
 import { motion, MotionConfig, Reorder, useDragControls } from "motion/react";
@@ -10,6 +9,12 @@ import { Fragment, useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 
 import { useNavigationPreferences, usePortalContainer } from "./experiment-context";
 import {
@@ -155,8 +160,8 @@ const sectionHints = {
 function SectionInfo({ section, label }: { section: keyof typeof sectionHints; label: string }) {
   const container = usePortalContainer();
   return (
-    <Popover.Root>
-      <Popover.Trigger
+    <Popover>
+      <PopoverTrigger
         className={ghostButtonClass(
           "icon-sm",
           {},
@@ -166,20 +171,19 @@ function SectionInfo({ section, label }: { section: keyof typeof sectionHints; l
         data-section-info={section}
       >
         <Info aria-hidden="true" />
-      </Popover.Trigger>
-      <Popover.Portal container={container}>
-        <Popover.Positioner
-          side="top"
-          align="start"
-          sideOffset={6}
-          className="mobile-lab-hint-positioner"
-        >
-          <Popover.Popup className="mobile-lab-hint-popup mobile-lab-floating">
-            <Popover.Description>{sectionHints[section]}</Popover.Description>
-          </Popover.Popup>
-        </Popover.Positioner>
-      </Popover.Portal>
-    </Popover.Root>
+      </PopoverTrigger>
+      <PopoverContent
+        container={container}
+        side="top"
+        align="start"
+        sideOffset={6}
+        className="mobile-lab-hint-popup mobile-lab-floating w-auto max-w-[min(18rem,var(--available-width))] animate-none!"
+      >
+        <PopoverDescription className="text-popover-foreground">
+          {sectionHints[section]}
+        </PopoverDescription>
+      </PopoverContent>
+    </Popover>
   );
 }
 

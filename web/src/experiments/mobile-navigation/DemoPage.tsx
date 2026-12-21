@@ -1,10 +1,16 @@
 import type { DestinationId } from "./destinations";
 
-import { Menu } from "@base-ui/react/menu";
 import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
-import { ArrowUpRight, Check, ChevronRight, ChevronsUpDown, CircleDot, LogOut } from "lucide-react";
+import { ArrowUpRight, ChevronRight, ChevronsUpDown, CircleDot, LogOut } from "lucide-react";
 
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 
 import { DestinationOrderList } from "./CustomizeTabs";
@@ -101,47 +107,41 @@ function DisplayRow() {
   const container = usePortalContainer();
 
   return (
-    <Menu.Root>
-      <Menu.Trigger
+    <DropdownMenu>
+      <DropdownMenuTrigger
         className={rowClass("default", { interactive: true })}
         aria-label={`Display: ${appearanceLabels[appearance]}`}
       >
         <span className={rowLabelClass}>Display</span>
         <span className={rowValueClass}>{appearanceLabels[appearance]}</span>
         <ChevronsUpDown aria-hidden="true" className={rowMutedIconClass} />
-      </Menu.Trigger>
-      <Menu.Portal container={container}>
-        <Menu.Positioner
-          side="bottom"
-          align="end"
-          sideOffset={6}
-          className="mobile-lab-menu-positioner"
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        container={container}
+        side="bottom"
+        align="end"
+        sideOffset={6}
+        className="mobile-lab-menu mobile-lab-floating w-auto"
+      >
+        <DropdownMenuRadioGroup
+          value={appearance}
+          onValueChange={(value) => {
+            if (isAppearance(value)) setAppearance(value);
+          }}
         >
-          <Menu.Popup className="mobile-lab-menu mobile-lab-floating">
-            <Menu.RadioGroup
-              value={appearance}
-              onValueChange={(value) => {
-                if (isAppearance(value)) setAppearance(value);
-              }}
+          {(["system", "light", "dark"] as const).map((value) => (
+            <DropdownMenuRadioItem
+              key={value}
+              value={value}
+              closeOnClick
+              className="mobile-lab-menu-link"
             >
-              {(["system", "light", "dark"] as const).map((value) => (
-                <Menu.RadioItem
-                  key={value}
-                  value={value}
-                  closeOnClick
-                  className="mobile-lab-menu-link"
-                >
-                  <span>{appearanceLabels[value]}</span>
-                  <Menu.RadioItemIndicator>
-                    <Check aria-hidden="true" size={17} />
-                  </Menu.RadioItemIndicator>
-                </Menu.RadioItem>
-              ))}
-            </Menu.RadioGroup>
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
-    </Menu.Root>
+              {appearanceLabels[value]}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
