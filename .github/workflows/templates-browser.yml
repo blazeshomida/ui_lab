@@ -1,0 +1,67 @@
+name: Templates browser
+
+on:
+  pull_request:
+    paths:
+      - "templates/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/templates-browser.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: templates-browser-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  base:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: templates/base
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+        with:
+          working-directory: .
+          version-file: pnpm-workspace.yaml
+          node-version: "24"
+          cache: true
+          run-install: false
+
+      - name: Install dependencies
+        working-directory: .
+        run: vp install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Install isolated browser tooling
+        run: |
+          python3 -m venv "$RUNNER_TEMP/browser-venv"
+          "$RUNNER_TEMP/browser-venv/bin/python" -m pip install playwright==1.62.0
+          "$RUNNER_TEMP/browser-venv/bin/python" -m playwright install --with-deps chromium
+
+      - name: Verify the base template in Chromium
+        run: |
+          pnpm preview --host 127.0.0.1 --port 4176 --strictPort > "$RUNNER_TEMP/template-preview.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; cat "$RUNNER_TEMP/template-preview.log"' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4176/templates/base/ > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:4176/templates/base/ > /dev/null
+          "$RUNNER_TEMP/browser-venv/bin/python" tooling/browser/base_template.py
