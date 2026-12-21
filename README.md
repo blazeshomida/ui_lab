@@ -8,13 +8,15 @@ The initial environment is a React SPA in [`web/`](web/README.md). Keep other te
 
 Use Node 24 and pnpm 11.25.0.
 
+The repository root is a pnpm workspace with one lockfile, so install from the root:
+
 ```sh
-cd web
 pnpm install --frozen-lockfile
+cd web
 pnpm dev
 ```
 
-Run `pnpm run ready` from `web/` for formatting, linting, type checking, tests and a production build.
+Run `pnpm run ready` from `web/`, or from the root for every workspace package, for formatting, linting, type checking, tests and a production build.
 
 ## GitHub Actions
 

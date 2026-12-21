@@ -9,7 +9,9 @@ on:
       - "web/src/router.tsx"
       - "web/index.html"
       - "web/tooling/browser/**"
-      - "web/pnpm-lock.yaml"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
       - ".github/workflows/navigation-browser.yml"
   workflow_dispatch:
 
@@ -36,16 +38,18 @@ jobs:
       - name: Setup Vite+
         uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
         with:
-          working-directory: web
+          working-directory: .
           version-file: pnpm-workspace.yaml
           node-version: "24"
           cache: true
           run-install: false
 
+      - name: Install dependencies
+        working-directory: .
+        run: vp install --frozen-lockfile
+
       - name: Build
-        run: |
-          vp install --frozen-lockfile
-          pnpm build
+        run: pnpm build
 
       - name: Install isolated browser tooling
         run: |

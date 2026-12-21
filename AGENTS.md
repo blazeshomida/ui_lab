@@ -2,8 +2,9 @@
 
 ## Project and boundaries
 
-UI Lab is an independent playground for general UI, interaction, motion and visualization experiments. The initial SPA is in `web/`; keep it client-side and deployment-agnostic. Do not assume experiments must become reusable components or impose one design system on them.
+UI Lab is an independent playground for general UI, interaction, motion and visualization experiments. The initial SPA is in `web/`; keep it client-side and deployment-agnostic. The repository root is a pnpm workspace, so later apps can sit beside it. Do not assume experiments must become reusable components or impose one design system on them.
 
+- The root `package.json`, `pnpm-workspace.yaml` and `pnpm-lock.yaml` own the workspace, the pnpm version, the Vite+ catalog and the single lockfile. Root scripts only delegate to workspace packages.
 - `web/src/experiments/` owns independent experiments, variations, fixtures, styles and tests. Keep implementation details local.
 - `web/src/router.tsx` owns code-based route definitions. Avoid a registration framework until actual experiments justify it.
 - `web/src/index.css` and `web/components.json` own Tailwind and the initial shadcn theme. Base UI primitives are optional for experiments.
@@ -25,11 +26,11 @@ Read relevant `skills/<name>/SKILL.md` entrypoints and pertinent references from
 
 ## Commands
 
-From `web/`, use the declared pnpm version and Node 24.
+Use the declared pnpm version and Node 24. Install from the repository root; run the other commands from `web/`, or `pnpm build` and `pnpm run ready` from the root to run them in every workspace package.
 
 | Task | Command |
 | --- | --- |
-| Install | `pnpm install --frozen-lockfile` |
+| Install (root) | `pnpm install --frozen-lockfile` |
 | Development | `pnpm dev` |
 | Format | `pnpm exec vp fmt` |
 | Check | `pnpm exec vp check` |
