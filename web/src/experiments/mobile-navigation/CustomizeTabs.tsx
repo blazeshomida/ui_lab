@@ -3,6 +3,7 @@ import type { ListEntry, NavigationPreferences } from "./navigation-preferences"
 import type { KeyboardEvent, PointerEvent } from "react";
 
 import { Popover } from "@base-ui/react/popover";
+import { cn } from "cn";
 import { Eye, EyeOff, GripVertical, Info } from "lucide-react";
 import { motion, MotionConfig, Reorder, useDragControls } from "motion/react";
 import { Fragment, useEffect, useId, useRef, useState } from "react";
@@ -22,7 +23,20 @@ import {
   toggleHidden,
   toList,
 } from "./navigation-preferences";
-import { ghostButtonClass } from "./styles";
+import {
+  ghostButtonClass,
+  groupClass,
+  rowClass,
+  rowIconClass,
+  rowLabelClass,
+  sectionLabelClass,
+} from "./styles";
+
+/** The labels between sections of the one reorder list. */
+const listBreakClass = cn(
+  "mobile-lab-list-break flex list-none items-center gap-1 pt-4.5 pb-1",
+  sectionLabelClass,
+);
 
 const reorderSpring = { type: "spring", stiffness: 440, damping: 36 } as const;
 
@@ -73,7 +87,7 @@ function CustomizeRow({
       dragControls={controls}
       onDragEnd={() => onDragEnd(id)}
       transition={reorderSpring}
-      className={hidden ? "mobile-lab-row mobile-lab-row-muted" : "mobile-lab-row"}
+      className={rowClass("xs", {}, hidden && "mobile-lab-row-muted text-muted-foreground")}
       data-customize-row={id}
       data-section={hidden ? "hidden" : "visible"}
       data-in-bar={inBar}
@@ -95,8 +109,8 @@ function CustomizeRow({
       >
         <GripVertical aria-hidden="true" />
       </button>
-      <Icon aria-hidden="true" />
-      <span>{label}</span>
+      <Icon aria-hidden="true" className={rowIconClass} />
+      <span className={rowLabelClass}>{label}</span>
       {hidden ? (
         <button
           type="button"
@@ -171,7 +185,7 @@ function SectionInfo({ section, label }: { section: keyof typeof sectionHints; l
 
 function MoreLabel() {
   return (
-    <motion.li layout="position" className="mobile-lab-list-break" data-list-break="more">
+    <motion.li layout="position" className={listBreakClass} data-list-break="more">
       <span>More</span>
       <SectionInfo section="more" label="More" />
     </motion.li>
@@ -184,10 +198,14 @@ function MoreLabel() {
  */
 function EmptySection({ section, title, hint }: { section: string; title: string; hint: string }) {
   return (
-    <motion.li layout="position" className="mobile-lab-empty-item" data-empty-section={section}>
-      <Empty className="mobile-lab-empty-section">
+    <motion.li
+      layout="position"
+      className="mobile-lab-empty-item list-none"
+      data-empty-section={section}
+    >
+      <Empty className="mobile-lab-empty-section min-h-12 gap-0.5 rounded-3xl border-[1.5px] border-foreground/18 p-4">
         <EmptyHeader className="gap-0.5">
-          <EmptyTitle>{title}</EmptyTitle>
+          <EmptyTitle className="text-sm font-medium text-muted-foreground">{title}</EmptyTitle>
           <EmptyDescription>{hint}</EmptyDescription>
         </EmptyHeader>
       </Empty>
@@ -205,7 +223,7 @@ function HiddenLabel() {
       value={hiddenMarker}
       dragListener={false}
       transition={reorderSpring}
-      className="mobile-lab-list-break"
+      className={listBreakClass}
       data-list-break="hidden"
     >
       <span>Hidden</span>
@@ -302,12 +320,15 @@ export function DestinationOrderList() {
   return (
     <MotionConfig reducedMotion="user">
       {floorBlocked || !hideAllowed ? (
-        <p className="mobile-lab-list-note" data-floor-blocked={floorBlocked}>
+        <p className="mobile-lab-list-note mx-3 mt-2 text-sm" data-floor-blocked={floorBlocked}>
           The tab bar always shows {barSize}, so keep at least {barSize} visible.
         </p>
       ) : null}
-      <div className="mobile-lab-section-heading">
-        <h2 className="mobile-lab-section-label" id={pinnedLabelId}>
+      <div className="mobile-lab-section-heading mx-3 mt-4.5 mb-1 flex items-center gap-1">
+        <h2
+          className={cn("mobile-lab-section-label", sectionLabelClass, "px-0")}
+          id={pinnedLabelId}
+        >
           Pinned
         </h2>
         <SectionInfo section="pinned" label="Pinned" />
@@ -316,7 +337,7 @@ export function DestinationOrderList() {
         axis="y"
         values={[...list]}
         onReorder={setDraft}
-        className="mobile-lab-group mobile-lab-split-group"
+        className={cn(groupClass, "mobile-lab-split-group gap-0 bg-transparent p-0")}
         aria-labelledby={pinnedLabelId}
       >
         {list.map((entry, index) => {

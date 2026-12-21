@@ -52,7 +52,7 @@ describe("mobile navigation contracts", () => {
       const inBar = primaryDestinations.some(({ id }) => id === destination.id);
       const slot = inBar ? destination.id : "more";
       expect(slotForDestination(destination)).toBe(slot);
-      expect(html).toContain(`<h1>${destination.label}</h1>`);
+      expect(html).toMatch(new RegExp(`<h1[^>]*>${destination.label}</h1>`));
       expect(html.match(/data-mobile-indicator=""/g)).toHaveLength(1);
       expect(html.match(/data-mobile-slot="[^"]+" data-selected="true"/g)).toEqual([
         `data-mobile-slot="${slot}" data-selected="true"`,
@@ -82,7 +82,7 @@ describe("mobile navigation contracts", () => {
     const routeId = instance.state.matches.at(-1)?.routeId;
     expect(nestedPageForRoute(routeId)?.title).toBe(title);
     expect(destinationForRoute(routeId)?.id).toBe("settings");
-    expect(html).toContain(`<h1>${title}</h1>`);
+    expect(html).toMatch(new RegExp(`<h1[^>]*>${title}</h1>`));
     expect(html).toContain('aria-label="Back to Settings"');
     expect(html).toContain("current destination: Settings");
   });
