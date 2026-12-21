@@ -1513,14 +1513,18 @@ def verify_customization(page: Page) -> None:
     page.get_by_role("button", name="Reset tabs").click()
     expect(page.get_by_text("No hidden items")).to_be_visible()
     assert page.locator('[data-empty-section="hidden"] [data-slot="empty"]').evaluate("(el) => getComputedStyle(el).borderTopStyle") == "dashed"
-    # Grouped rows use inset separators, not a border on each row's rounded top.
+    # Grouped rows use inset separators, not a visible border on each row's rounded top.
+    # shadcn's Item keeps a transparent 1px border for its focus ring, so only a painted top border counts.
     separators = page.evaluate(
-        """() => [...document.querySelectorAll('.mobile-lab-row')].filter((row) => row.previousElementSibling?.classList.contains('mobile-lab-row')).map((row) => ({
-            border: getComputedStyle(row).borderTopWidth,
-            line: getComputedStyle(row, '::before').height,
-        }))"""
+        """() => [...document.querySelectorAll('.mobile-lab-row')].filter((row) => row.previousElementSibling?.classList.contains('mobile-lab-row')).map((row) => {
+            const style = getComputedStyle(row);
+            return {
+                border: style.borderTopWidth === "0px" || style.borderTopColor === "rgba(0, 0, 0, 0)" ? "none" : style.borderTopWidth,
+                line: getComputedStyle(row, '::before').height,
+            };
+        })"""
     )
-    assert separators and all(s["border"] == "0px" and s["line"] == "1px" for s in separators), separators
+    assert separators and all(s["border"] == "none" and s["line"] == "1px" for s in separators), separators
     print("Customization: always three bar tabs from one ordered list (Pinned is the top three), More label, section info popovers with no description, keyboard and pointer moves across More, hidden section with a three-visible floor, drag and arrow keys in and out of Hidden, dashed Empty sections that take drops, inset row separators, shared sheet and page state, reset passed", flush=True)
 
 

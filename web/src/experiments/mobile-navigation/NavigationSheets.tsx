@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode, RefObject } from "react";
 
 import { Drawer } from "@base-ui/react/drawer";
+import { cn } from "cn";
 import { Check, Plus, X } from "lucide-react";
 import { useRef } from "react";
 
@@ -8,6 +9,7 @@ import { Button } from "@/components/ui/button";
 
 import { customizeDescription, DestinationOrderList } from "./CustomizeTabs";
 import { usePortalContainer } from "./experiment-context";
+import { groupClass, rowClass, rowIconClass, rowLabelClass } from "./styles";
 
 interface SheetControl {
   open?: boolean | undefined;
@@ -77,7 +79,9 @@ function NavigationSheet({
               >
                 <X aria-hidden="true" />
               </Drawer.Close>
-              <Drawer.Title className="mobile-lab-sheet-title">{title}</Drawer.Title>
+              <Drawer.Title className="mobile-lab-sheet-title text-base font-semibold">
+                {title}
+              </Drawer.Title>
               <span aria-hidden="true" />
               <Drawer.Description className="sr-only">{description}</Drawer.Description>
             </header>
@@ -93,9 +97,15 @@ export const workspaceName = "Fieldnotes";
 
 const customizeSnapPoints: Drawer.Root.SnapPoint[] = [0.55, 1];
 
-export function WorkspaceAvatar() {
+export function WorkspaceAvatar({ size = "small" }: { size?: "small" | "large" }) {
   return (
-    <span className="mobile-lab-avatar" aria-hidden="true">
+    <span
+      className={cn(
+        "mobile-lab-avatar grid flex-none place-items-center bg-foreground font-semibold text-background",
+        size === "large" ? "size-10 rounded-full text-base" : "size-7 rounded-md text-sm",
+      )}
+      aria-hidden="true"
+    >
       {workspaceName[0]}
     </span>
   );
@@ -113,26 +123,30 @@ export function WorkspaceSheet({
       title="Workspaces"
       description="The demo has one workspace. Nothing here signs in or switches accounts."
     >
-      <div className="mobile-lab-group">
+      <div className={groupClass}>
         <Drawer.Close
           render={
             <button
               type="button"
-              className="mobile-lab-row mobile-lab-row-tall"
+              className={rowClass("default", { interactive: true }, "mobile-lab-row-tall")}
               aria-label={`${workspaceName}, current workspace`}
             />
           }
         >
-          <WorkspaceAvatar />
-          <span className="mobile-lab-row-text">
-            <span>{workspaceName}</span>
-            <span className="mobile-lab-row-detail">Demo workspace</span>
+          <WorkspaceAvatar size="large" />
+          <span className="mobile-lab-row-text grid min-w-0 flex-1 gap-0.5">
+            <span className="truncate font-medium">{workspaceName}</span>
+            <span className="mobile-lab-row-detail text-muted-foreground">Demo workspace</span>
           </span>
-          <Check aria-hidden="true" />
+          <Check aria-hidden="true" className={rowIconClass} />
         </Drawer.Close>
-        <button type="button" className="mobile-lab-row mobile-lab-row-muted" disabled>
-          <Plus aria-hidden="true" />
-          <span>Add an account</span>
+        <button
+          type="button"
+          className={rowClass("default", { interactive: true }, "text-muted-foreground")}
+          disabled
+        >
+          <Plus aria-hidden="true" className={rowIconClass} />
+          <span className={rowLabelClass}>Add an account</span>
         </button>
       </div>
     </NavigationSheet>

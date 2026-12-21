@@ -2,7 +2,10 @@ import type { DestinationId } from "./destinations";
 
 import { Menu } from "@base-ui/react/menu";
 import { Link } from "@tanstack/react-router";
+import { cn } from "cn";
 import { ArrowUpRight, Check, ChevronRight, ChevronsUpDown, CircleDot, LogOut } from "lucide-react";
+
+import { Input } from "@/components/ui/input";
 
 import { DestinationOrderList } from "./CustomizeTabs";
 import { basePath, destinations } from "./destinations";
@@ -13,6 +16,15 @@ import {
   usePortalContainer,
 } from "./experiment-context";
 import { WorkspaceAvatar, WorkspaceSheet, workspaceName } from "./NavigationSheets";
+import {
+  groupClass,
+  rowClass,
+  rowIconClass,
+  rowLabelClass,
+  rowMutedIconClass,
+  rowValueClass,
+  sectionLabelClass,
+} from "./styles";
 
 const pageItems = {
   inbox: { label: "Waiting for you", items: ["Design review", "Draft feedback", "New reference"] },
@@ -23,6 +35,9 @@ const pageItems = {
   },
   search: { label: "Recent searches", items: ["Research notes", "Design sketches"] },
 } satisfies Partial<Record<DestinationId, { label: string; items: string[] }>>;
+
+const pageClass = "mobile-lab-page pt-1 pb-7";
+const emptyClass = "mobile-lab-empty px-3 py-6 text-center text-sm text-muted-foreground";
 
 function hasItems(id: DestinationId): id is keyof typeof pageItems {
   return Object.hasOwn(pageItems, id);
@@ -39,12 +54,12 @@ function ItemList({
 }) {
   return (
     <>
-      <h2 className="mobile-lab-section-label">{label}</h2>
-      <ul className="mobile-lab-items mobile-lab-group">
+      <h2 className={cn("mobile-lab-section-label mt-6 mb-2.5", sectionLabelClass)}>{label}</h2>
+      <ul className={cn("mobile-lab-items", groupClass)}>
         {Array.from({ length: repeat ?? items.length }, (_, index) => (
-          <li key={index} className="mobile-lab-row">
-            <CircleDot aria-hidden="true" className="mobile-lab-row-mark" />
-            <span>{items[index % items.length]}</span>
+          <li key={index} className={rowClass()}>
+            <CircleDot aria-hidden="true" className={rowMutedIconClass} />
+            <span className={rowLabelClass}>{items[index % items.length]}</span>
           </li>
         ))}
       </ul>
@@ -60,18 +75,18 @@ export function MobileDemoPage({ id }: { id: DestinationId }) {
   if (id === "settings") return <SettingsPage />;
   if (destination && "empty" in destination) {
     return (
-      <section className="mobile-lab-page">
-        <p className="mobile-lab-empty">{destination.empty}</p>
+      <section className={pageClass}>
+        <p className={emptyClass}>{destination.empty}</p>
       </section>
     );
   }
 
   return (
-    <section className="mobile-lab-page">
+    <section className={pageClass}>
       {id === "search" && (
-        <input
+        <Input
           type="search"
-          className="mobile-lab-search"
+          className="mobile-lab-search mt-4"
           placeholder="Search workspace"
           aria-label="Search workspace"
         />
@@ -88,12 +103,12 @@ function DisplayRow() {
   return (
     <Menu.Root>
       <Menu.Trigger
-        className="mobile-lab-row"
+        className={rowClass("default", { interactive: true })}
         aria-label={`Display: ${appearanceLabels[appearance]}`}
       >
-        <span>Display</span>
-        <span className="mobile-lab-row-value">{appearanceLabels[appearance]}</span>
-        <ChevronsUpDown aria-hidden="true" className="mobile-lab-row-chevron" />
+        <span className={rowLabelClass}>Display</span>
+        <span className={rowValueClass}>{appearanceLabels[appearance]}</span>
+        <ChevronsUpDown aria-hidden="true" className={rowMutedIconClass} />
       </Menu.Trigger>
       <Menu.Portal container={container}>
         <Menu.Positioner
@@ -134,59 +149,76 @@ const demoLinks = ["Rate Fieldnotes", "Send feedback", "Support", "Privacy"] as 
 
 function SettingsPage() {
   return (
-    <section className="mobile-lab-page mobile-lab-settings">
-      <div className="mobile-lab-group">
+    <section className={cn("mobile-lab-settings grid gap-4 pt-4", pageClass)}>
+      <div className={groupClass}>
         <WorkspaceSheet
           trigger={
             <button
               type="button"
-              className="mobile-lab-row"
+              className={rowClass("default", { interactive: true })}
               aria-label={`Workspace: ${workspaceName}`}
             >
-              <span>Workspace</span>
-              <span className="mobile-lab-row-value">
+              <span className={rowLabelClass}>Workspace</span>
+              <span className={rowValueClass}>
                 <WorkspaceAvatar />
                 {workspaceName}
               </span>
-              <ChevronsUpDown aria-hidden="true" className="mobile-lab-row-chevron" />
+              <ChevronsUpDown aria-hidden="true" className={rowMutedIconClass} />
             </button>
           }
         />
       </div>
-      <div className="mobile-lab-group">
-        <Link to={`${basePath}/settings/notifications`} className="mobile-lab-row">
-          <span>Notifications</span>
-          <ChevronRight aria-hidden="true" className="mobile-lab-row-chevron" />
+      <div className={groupClass}>
+        <Link
+          to={`${basePath}/settings/notifications`}
+          className={rowClass("default", { interactive: true })}
+        >
+          <span className={rowLabelClass}>Notifications</span>
+          <ChevronRight aria-hidden="true" className={rowMutedIconClass} />
         </Link>
         <DisplayRow />
-        <Link to={`${basePath}/settings/tabs`} className="mobile-lab-row">
-          <span>Customize tabs</span>
-          <ChevronRight aria-hidden="true" className="mobile-lab-row-chevron" />
+        <Link
+          to={`${basePath}/settings/tabs`}
+          className={rowClass("default", { interactive: true })}
+        >
+          <span className={rowLabelClass}>Customize tabs</span>
+          <ChevronRight aria-hidden="true" className={rowMutedIconClass} />
         </Link>
       </div>
       {/* Placeholders for the reference's outbound links; nothing to open in a demo. */}
-      <div className="mobile-lab-group">
+      <div className={groupClass}>
         {demoLinks.map((label) => (
-          <button key={label} type="button" className="mobile-lab-row" disabled>
-            <span>{label}</span>
-            <ArrowUpRight aria-hidden="true" className="mobile-lab-row-chevron" />
+          <button
+            key={label}
+            type="button"
+            className={rowClass("default", { interactive: true })}
+            disabled
+          >
+            <span className={rowLabelClass}>{label}</span>
+            <ArrowUpRight aria-hidden="true" className={rowMutedIconClass} />
           </button>
         ))}
       </div>
-      <div className="mobile-lab-group">
-        <button type="button" className="mobile-lab-row mobile-lab-row-destructive" disabled>
-          <span>Log out</span>
-          <LogOut aria-hidden="true" />
+      <div className={groupClass}>
+        <button
+          type="button"
+          className={rowClass("default", { interactive: true }, "text-destructive")}
+          disabled
+        >
+          <span className={rowLabelClass}>Log out</span>
+          <LogOut aria-hidden="true" className={rowIconClass} />
         </button>
       </div>
-      <p className="mobile-lab-footer">Fieldnotes demo · UI Lab</p>
+      <p className="mobile-lab-footer pt-4 pb-2 text-center text-sm text-muted-foreground">
+        Fieldnotes demo · UI Lab
+      </p>
     </section>
   );
 }
 
 export function MobileCustomizeTabsPage() {
   return (
-    <section className="mobile-lab-page">
+    <section className={pageClass}>
       <DestinationOrderList />
     </section>
   );
@@ -194,8 +226,8 @@ export function MobileCustomizeTabsPage() {
 
 export function MobileNotificationsPage() {
   return (
-    <section className="mobile-lab-page">
-      <p className="mobile-lab-empty">Notification preferences will appear here.</p>
+    <section className={pageClass}>
+      <p className={emptyClass}>Notification preferences will appear here.</p>
     </section>
   );
 }

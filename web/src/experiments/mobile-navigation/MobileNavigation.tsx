@@ -53,12 +53,15 @@ export function MobileNavigation() {
     <div className={dark ? "mobile-lab-theme dark" : "mobile-lab-theme"}>
       <ExperimentContext value={context}>
         <div className="mobile-lab">
-          <header className="mobile-lab-header">
-            <Link to="/" className="mobile-lab-home-link">
+          <header className="mobile-lab-header pt-2">
+            <Link
+              to="/"
+              className="mobile-lab-home-link inline-flex min-h-11 items-center gap-1 rounded-md text-sm font-medium text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
+            >
               <ArrowUpLeft aria-hidden="true" size={15} /> UI Lab
             </Link>
             {nestedPage ? (
-              <div className="mobile-lab-toolbar mobile-lab-toolbar-nested">
+              <div className="mobile-lab-toolbar mobile-lab-toolbar-nested flex min-h-11 items-center gap-3">
                 <Link
                   to={`${basePath}/settings`}
                   className={ghostButtonClass(
@@ -70,11 +73,13 @@ export function MobileNavigation() {
                 >
                   <ChevronLeft aria-hidden="true" />
                 </Link>
-                <h1>{nestedPage.title}</h1>
+                <h1 className="text-base font-semibold">{nestedPage.title}</h1>
               </div>
             ) : (
-              <div className="mobile-lab-toolbar">
-                <h1>{destination?.label}</h1>
+              <div className="mobile-lab-toolbar flex min-h-11 items-center justify-between gap-3">
+                <h1 className="min-w-0 text-3xl font-semibold tracking-tight">
+                  {destination?.label}
+                </h1>
                 {destination ? <TopActions id={destination.id} label={destination.label} /> : null}
               </div>
             )}

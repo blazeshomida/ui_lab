@@ -144,34 +144,6 @@
     max(20px, env(safe-area-inset-left, 0px));
 }
 
-.mobile-lab-header {
-  padding-top: 8px;
-}
-
-.mobile-lab-home-link {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  gap: 4px;
-  color: var(--muted-foreground);
-  font-size: 13px;
-  font-weight: 550;
-}
-
-.mobile-lab-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.mobile-lab-toolbar h1 {
-  min-width: 0;
-  font-size: 28px;
-  font-weight: 650;
-  letter-spacing: -0.03em;
-}
-
 /* A page's top actions share one capsule, 44px tall against the bottom bar's 60px. */
 .mobile-lab-top-actions {
   display: flex;
@@ -198,66 +170,6 @@
   outline-offset: -2px;
 }
 
-.mobile-lab-toolbar {
-  min-height: 44px;
-}
-
-.mobile-lab-toolbar-nested {
-  justify-content: flex-start;
-}
-
-.mobile-lab-toolbar-nested h1 {
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: 0;
-}
-
-.mobile-lab-page {
-  padding-block: 4px 28px;
-}
-
-.mobile-lab-section-label {
-  margin: 24px 12px 10px;
-  color: var(--muted-foreground);
-  font-size: 13px;
-  font-weight: 450;
-}
-
-.mobile-lab-search {
-  width: 100%;
-  min-height: 44px;
-  margin-top: 16px;
-  padding: 10px 14px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--background);
-  color: var(--foreground);
-  font-size: 16px;
-}
-
-/* Grouped rows: one muted surface, separated rows. */
-.mobile-lab-group {
-  padding: 4px;
-  border-radius: 20px;
-  background: var(--muted);
-}
-
-.mobile-lab-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: var(--mobile-row-height);
-  padding: 8px 12px;
-  border: 0;
-  border-radius: 14px;
-  background: transparent;
-  color: inherit;
-  font-size: 15px;
-  text-align: left;
-}
-
 /* Rows are separated by an inset hairline, not a border on each row's rounded top. */
 .mobile-lab-row + .mobile-lab-row::before {
   content: "";
@@ -267,135 +179,6 @@
   height: 1px;
   background: var(--border);
   pointer-events: none;
-}
-
-.mobile-lab-row > span {
-  flex: 1;
-  min-width: 0;
-}
-
-.mobile-lab-row > svg {
-  width: 20px;
-  height: 20px;
-  flex: none;
-}
-
-.mobile-lab-row .mobile-lab-row-mark,
-.mobile-lab-row .mobile-lab-row-chevron {
-  width: 18px;
-  height: 18px;
-  color: var(--muted-foreground);
-}
-
-button.mobile-lab-row,
-a.mobile-lab-row {
-  cursor: pointer;
-}
-
-button.mobile-lab-row:not(:disabled):hover,
-a.mobile-lab-row:hover {
-  background: color-mix(in oklch, var(--foreground) 5%, transparent);
-}
-
-button.mobile-lab-row:disabled {
-  cursor: default;
-}
-
-.mobile-lab-row-tall {
-  min-height: 64px;
-}
-
-.mobile-lab-row-muted,
-.mobile-lab-row-detail,
-.mobile-lab-row-value {
-  color: var(--muted-foreground);
-}
-
-.mobile-lab-row-text {
-  display: grid;
-  gap: 2px;
-}
-
-.mobile-lab-row-detail {
-  font-size: 13px;
-}
-
-.mobile-lab-row > .mobile-lab-row-detail,
-.mobile-lab-row > .mobile-lab-row-value {
-  flex: none;
-}
-
-.mobile-lab-row-value {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.mobile-lab-row-destructive {
-  color: var(--destructive);
-}
-
-.mobile-lab-avatar {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  flex: none;
-  border-radius: 8px;
-  background: var(--foreground);
-  color: var(--background);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.mobile-lab-row > .mobile-lab-avatar {
-  flex: none;
-}
-
-.mobile-lab-row-tall .mobile-lab-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 999px;
-  font-size: 17px;
-}
-
-.mobile-lab-settings {
-  display: grid;
-  gap: 16px;
-  padding-top: 16px;
-}
-
-.mobile-lab-settings .mobile-lab-section-label {
-  margin: 8px 12px -6px;
-}
-
-.mobile-lab-empty {
-  padding: 24px 12px;
-  color: var(--muted-foreground);
-  text-align: center;
-}
-
-/* An empty section is a dashed shadcn Empty with the group's radius. */
-.mobile-lab-empty-item {
-  list-style: none;
-}
-
-.mobile-lab-empty-section {
-  gap: 2px;
-  min-height: var(--mobile-row-height);
-  padding: 16px;
-  border: 1.5px dashed color-mix(in oklch, var(--foreground) 18%, transparent);
-  border-radius: 20px;
-}
-
-.mobile-lab-empty-section [data-slot="empty-title"] {
-  color: var(--muted-foreground);
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.mobile-lab-empty-section [data-slot="empty-description"] {
-  font-size: 13px;
 }
 
 /*
@@ -408,45 +191,20 @@ button.mobile-lab-row:disabled {
 }
 
 .mobile-lab-split-group > .mobile-lab-row {
-  --separator-inset: 16px;
-  padding-inline: 16px;
   border-radius: 0;
   background: var(--muted);
 }
 
 .mobile-lab-split-group > .mobile-lab-row:first-child,
 .mobile-lab-split-group > .mobile-lab-list-break + .mobile-lab-row {
-  border-top-left-radius: 20px;
-  border-top-right-radius: 20px;
+  border-top-left-radius: var(--radius-3xl);
+  border-top-right-radius: var(--radius-3xl);
 }
 
 .mobile-lab-split-group > .mobile-lab-row:has(+ .mobile-lab-list-break),
 .mobile-lab-split-group > .mobile-lab-row:last-child {
-  border-bottom-left-radius: 20px;
-  border-bottom-right-radius: 20px;
-}
-
-.mobile-lab-list-break {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 18px 12px 4px;
-  color: var(--muted-foreground);
-  font-size: 13px;
-  font-weight: 450;
-  list-style: none;
-}
-
-/* The Pinned label and its info button share one line, like the in-list labels. */
-.mobile-lab-section-heading {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: 18px 12px 4px;
-}
-
-.mobile-lab-section-heading .mobile-lab-section-label {
-  margin: 0;
+  border-bottom-left-radius: var(--radius-3xl);
+  border-bottom-right-radius: var(--radius-3xl);
 }
 
 /* Above the sheets (40 and 41), so a hint opened inside the Customize sheet isn't hidden behind it. */
@@ -464,23 +222,10 @@ button.mobile-lab-row:disabled {
   outline: none;
 }
 
-.mobile-lab-list-note {
-  margin: 8px 12px 0;
-  color: var(--foreground);
-  font-size: 13px;
-}
-
 /* Reorder items are positioned by Motion; give the dragged row a surface. */
 li[data-customize-row] {
   position: relative;
   background: var(--muted);
-}
-
-.mobile-lab-footer {
-  padding: 16px 0 8px;
-  color: var(--muted-foreground);
-  font-size: 13px;
-  text-align: center;
 }
 
 /* Floating navigation: a translucent pill and a matching circular action. */
@@ -905,9 +650,7 @@ li[data-customize-row] {
   height: 22px;
 }
 
-.mobile-lab-slot:focus-visible,
-.mobile-lab-home-link:focus-visible,
-.mobile-lab-row:focus-visible {
+.mobile-lab-slot:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
