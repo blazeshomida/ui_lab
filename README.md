@@ -4,7 +4,7 @@ An independent, code-driven playground for exploring UI, interaction, motion, re
 
 The initial environment is a React SPA in [`web/`](web/README.md). Keep other technologies in separate environments if concrete experiments need them.
 
-[`templates/`](templates/index.html) holds working todo apps that try different interactions and looks. Each is its own app with its own preset, served at `/templates/<name>/` and meant to be tried from an iPhone's Home Screen. [`templates/base/`](templates/base) is the starting point: default shadcn, tasks in Inbox and Today, saved in the browser.
+[`templates/`](templates/index.html) holds working todo apps that try different interactions and looks. Each is its own app with its own preset, served at `/templates/<name>/` and meant to be tried from an iPhone's Home Screen. [`templates/base/`](templates/base) is the starting point: default shadcn, tasks in Inbox and Today, saved in the browser. [`templates/linear/`](templates/linear) copies it with the Luma preset and a copy of the lab's Linear-style mobile navigation.
 
 ## Getting started
 
@@ -28,7 +28,7 @@ The Vercel project's Root Directory must be the repository root for the template
 
 ## GitHub Actions
 
-**Ready** runs on pull requests and pushes to `main`, and can also be run manually. It installs the locked dependencies, runs every package's readiness checks and assembles `dist/` without changing files. **Navigation browser** and **Templates browser** run Playwright against the lab's navigation experiments and the base template when their files change.
+**Ready** runs on pull requests and pushes to `main`, and can also be run manually. It installs the locked dependencies, runs every package's readiness checks and assembles `dist/` without changing files. **Navigation browser** and **Templates browser** run Playwright against the lab's navigation experiments and each template when their files change.
 
 **Format** is manual-only. Select a trusted repository branch in Actions, then run it to format tracked files in `web/` and `templates/`, verify them, and commit changes to that branch if necessary. It uses the workflow token, respects branch protections, and never force-pushes. Run **Ready** on the resulting commit if GitHub does not automatically trigger checks for the bot's push. The manual workflows become available once their definitions are on the default branch.
 
