@@ -24,6 +24,8 @@ import {
 import { WorkspaceAvatar, WorkspaceSheet, workspaceName } from "./NavigationSheets";
 import {
   groupClass,
+  floatingClass,
+  menuLinkFocusClass,
   rowClass,
   rowIconClass,
   rowLabelClass,
@@ -121,7 +123,7 @@ function DisplayRow() {
         side="bottom"
         align="end"
         sideOffset={6}
-        className="mobile-lab-menu mobile-lab-floating w-auto"
+        className={cn("mobile-lab-menu w-auto", floatingClass)}
       >
         <DropdownMenuRadioGroup
           value={appearance}
@@ -134,7 +136,7 @@ function DisplayRow() {
               key={value}
               value={value}
               closeOnClick
-              className="mobile-lab-menu-link"
+              className={menuLinkFocusClass}
             >
               {appearanceLabels[value]}
             </DropdownMenuRadioItem>

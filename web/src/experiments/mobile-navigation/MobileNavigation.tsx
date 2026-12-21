@@ -1,18 +1,25 @@
 import type { Appearance } from "./experiment-context";
+import type { CSSProperties } from "react";
 
 import { Link, Outlet, useMatches } from "@tanstack/react-router";
+import { cn } from "cn";
 import { ArrowUpLeft, ChevronLeft } from "lucide-react";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { BottomNavigation } from "./BottomNavigation";
 import { basePath, destinationForRoute, nestedPageForRoute } from "./destinations";
 import { ExperimentContext } from "./experiment-context";
+import { cornerSpringEase } from "./menu-motion";
 import { defaultPreferences } from "./navigation-preferences";
-import { ghostButtonClass } from "./styles";
+import { ghostButtonClass, glassClass } from "./styles";
 import { TopActions } from "./TopActions";
-import "./mobile-navigation.css";
 
 const darkQuery = "(prefers-color-scheme: dark)";
+
+/** The action menus' spring as a CSS easing, for the transitions that move with them (ease-(--ease-corner-spring)). */
+const themeStyle: CSSProperties & Record<`--${string}`, string> = {
+  "--ease-corner-spring": cornerSpringEase,
+};
 
 function subscribeToColorScheme(onChange: () => void) {
   const query = window.matchMedia(darkQuery);
@@ -50,9 +57,18 @@ export function MobileNavigation() {
   );
 
   return (
-    <div className={dark ? "mobile-lab-theme dark" : "mobile-lab-theme"}>
+    // The experiment's appearance root; portaled overlays render inside it. Dark mode
+    // uses shadcn's neutral tokens as they are; only the colour scheme changes.
+    <div
+      className={cn(
+        "mobile-lab-theme min-h-dvh bg-background text-foreground",
+        dark ? "dark scheme-dark" : "scheme-light",
+      )}
+      style={themeStyle}
+    >
       <ExperimentContext value={context}>
-        <div className="mobile-lab">
+        {/* The page clears the safe areas and leaves room below for the floating chrome (72px + 24px). */}
+        <div className="mobile-lab mx-auto min-h-dvh max-w-xl pt-[env(safe-area-inset-top,0px)] pr-[max(20px,env(safe-area-inset-right,0px))] pb-[calc(96px_+_env(safe-area-inset-bottom,0px))] pl-[max(20px,env(safe-area-inset-left,0px))]">
           <header className="mobile-lab-header pt-2">
             <Link
               to="/"
@@ -68,6 +84,7 @@ export function MobileNavigation() {
                     "icon-lg",
                     { glass: true },
                     "mobile-lab-back mobile-lab-glass",
+                    glassClass,
                   )}
                   aria-label="Back to Settings"
                 >

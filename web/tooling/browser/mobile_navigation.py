@@ -15,6 +15,17 @@ SIZES = [(320, 568), (390, 844), (430, 932)]
 SHEET = "[data-mobile-sheet]"
 INDICATOR = "[data-mobile-indicator]"
 
+DARK_CLASS = re.compile(r"(^|\s)dark(\s|$)")
+
+
+def expect_theme(theme: Locator, dark: bool) -> None:
+    """The experiment's appearance root carries shadcn's dark class only in dark mode."""
+    if dark:
+        expect(theme).to_have_class(DARK_CLASS)
+    else:
+        expect(theme).not_to_have_class(DARK_CLASS)
+
+
 # Capture CSS-space geometry directly on animation frames. The clipped viewport
 # must not scroll when Base UI focuses the popup during its translated entry.
 CAPTURE = """() => {
@@ -231,10 +242,10 @@ def verify_settings(page: Page) -> None:
     labels = page.get_by_role("menuitemradio").all_inner_texts()
     assert [label.strip() for label in labels] == ["System", "Light", "Dark"], labels
     page.get_by_role("menuitemradio", name="Dark").click()
-    expect(theme).to_have_class("mobile-lab-theme dark")
+    expect_theme(theme, True)
     page.get_by_role("button", name="Display: Dark").click()
     page.get_by_role("menuitemradio", name="System").click()
-    expect(theme).to_have_class("mobile-lab-theme")
+    expect_theme(theme, False)
 
 
 BAR_GEOMETRY = """() => {
@@ -824,7 +835,7 @@ def verify_backdrop(page: Page) -> None:
         page.emulate_media(color_scheme=mode)
         page.goto(BASE + ROUTE)
         heading(page, "Inbox")
-        expect(theme).to_have_class("mobile-lab-theme dark" if mode == "dark" else "mobile-lab-theme")
+        expect_theme(theme, mode == "dark")
         page.wait_for_timeout(300)
         assert_glass(page, ".mobile-lab-bar", f"{mode} at rest")
         assert_glass(page, ".mobile-lab-top-actions", f"{mode} at rest")
@@ -995,7 +1006,7 @@ def verify_floating(page: Page) -> None:
         page.emulate_media(color_scheme=mode)
         page.goto(BASE + ROUTE + "/settings")
         heading(page, "Settings")
-        expect(theme).to_have_class("mobile-lab-theme dark" if mode == "dark" else "mobile-lab-theme")
+        expect_theme(theme, mode == "dark")
         page.evaluate(SCALE_SAMPLER, ".mobile-lab-menu.mobile-lab-floating")
         page.get_by_role("button", name=re.compile("^Display")).click()
         page.wait_for_timeout(1000)
@@ -1219,15 +1230,15 @@ def verify_appearance(page: Page) -> None:
     assert all(color == colors["text"] for color in colors["slots"]), colors
     # System follows the device: a dark preference turns the experiment dark without a choice.
     page.emulate_media(color_scheme="dark")
-    expect(theme).to_have_class("mobile-lab-theme dark")
+    expect_theme(theme, True)
     page.emulate_media(color_scheme="light")
-    expect(theme).to_have_class("mobile-lab-theme")
+    expect_theme(theme, False)
     surfaces = {}
     for mode in ["light", "dark"]:
         if mode == "dark":
             # Client-side navigation keeps the session-only appearance.
             set_appearance(page, "System", "Dark")
-            expect(theme).to_have_class("mobile-lab-theme dark")
+            expect_theme(theme, True)
         else:
             page.goto(BASE + ROUTE + "/settings")
             heading(page, "Settings")

@@ -1,4 +1,5 @@
 import { Menu } from "@base-ui/react/menu";
+import { cn } from "cn";
 import { FilePenLine, FolderPlus, NotebookPen, Plus, Zap } from "lucide-react";
 import { useRef } from "react";
 
@@ -7,6 +8,7 @@ import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdow
 
 import { usePortalContainer } from "./experiment-context";
 import { MorphMenuPopup } from "./MorphMenuPopup";
+import { glassClass, glassFocusClass } from "./styles";
 
 // Mock actions in the reference's shape: one primary action, a separator, then
 // the kinds of thing to create. Choosing one only closes the menu.
@@ -37,7 +39,15 @@ export function CreateMenu({ open, onOpenChange }: CreateMenuProps) {
         ref={triggerRef}
         render={
           <Button
-            className="mobile-lab-create mobile-lab-glass focus-visible:border-transparent focus-visible:ring-0"
+            // A 60px glass circle beside the bar. It keeps the glass on hover, and fades
+            // away while its menu takes the chrome's place.
+            className={cn(
+              "mobile-lab-create mobile-lab-glass size-15 rounded-full text-foreground [&_svg:not([class*='size-'])]:size-5.5",
+              glassClass,
+              glassFocusClass,
+              "transition-opacity duration-160 ease-[ease] hover:bg-popover/70 motion-reduce:duration-0 dark:hover:bg-popover/70",
+              "group-data-[create-open=true]/chrome:pointer-events-none group-data-[create-open=true]/chrome:opacity-0",
+            )}
             size="icon-lg"
             aria-label="Create"
           />
@@ -51,7 +61,8 @@ export function CreateMenu({ open, onOpenChange }: CreateMenuProps) {
           side="top"
           align="end"
           sideOffset={({ anchor }) => -anchor.height}
-          className="mobile-lab-create-positioner"
+          // The surface starts as the 60px circle.
+          className="mobile-lab-create-positioner z-30 [--morph-h:60px] [--morph-w:60px]"
         >
           <MorphMenuPopup
             open={open}
@@ -59,6 +70,7 @@ export function CreateMenu({ open, onOpenChange }: CreateMenuProps) {
             corner="bottom-end"
             radius={22}
             className="mobile-lab-create-menu"
+            contentClassName="min-w-55"
             aria-label="Create"
           >
             <DropdownMenuItem className="mobile-lab-create-item">

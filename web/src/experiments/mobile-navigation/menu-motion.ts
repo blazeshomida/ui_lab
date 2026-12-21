@@ -1,4 +1,11 @@
-import type { Transition, ValueTransition } from "motion/react";
+import type {
+  AnimationOptions,
+  DOMKeyframesDefinition,
+  Transition,
+  ValueTransition,
+} from "motion/react";
+
+import { spring } from "motion/react";
 
 /**
  * One motion configuration for every menu that grows out of the chrome: the
@@ -68,7 +75,7 @@ export const sourceShown = {
   transitionEnd: { filter: "none" },
 } as const;
 
-/** The menu's contents clear from a blur; rows then stagger in by CSS (see .mobile-lab-stagger). */
+/** The menu's contents clear from a blur; its rows then sharpen in one after another (rowsIn). */
 export const contentIn = { duration: 0.24, delay: 0.1, ease: [0, 0, 0.2, 1] } as const;
 export const contentOut = { duration: 0.12, ease: [0.4, 0, 1, 1] } as const;
 export const contentHidden = { opacity: 0, filter: "blur(8px)" } as const;
@@ -80,3 +87,61 @@ export const contentShown = {
 
 export const reducedFade = { duration: 0.15 } as const;
 export const instant = { duration: 0 } as const;
+
+/**
+ * Rows sharpen in one after another as a menu grows: each fades in, clears
+ * from a 4px blur and rises 6px on the grow spring, 28ms after the row above
+ * it and starting 120ms after the menu opens. Later rows share one delay so a
+ * long list doesn't trail. `first` is the first row's place in that sequence.
+ */
+const rowDelay = (first: number) => (index: number) => 0.12 + Math.min(first + index, 10) * 0.028;
+
+export const rowHidden = { opacity: 0, filter: "blur(4px)", y: 6 } satisfies DOMKeyframesDefinition;
+
+/**
+ * Hides the rows at once and returns the keyframes that reveal them. The hidden
+ * style is written straight to each row, so the later rows stay hidden through
+ * their delay; `fromY` is negative for a menu that grows downward.
+ */
+export function hideRows(rows: Element[], fromY = rowHidden.y) {
+  for (const row of rows) {
+    if (!(row instanceof HTMLElement)) continue;
+    row.style.opacity = "0";
+    row.style.filter = rowHidden.filter;
+    row.style.transform = `translateY(${fromY}px)`;
+  }
+  // The rows hold no glass, so their blur can rest at 0px.
+  return {
+    opacity: [0, 1],
+    filter: [rowHidden.filter, "blur(0px)"],
+    y: [fromY, 0],
+  } satisfies DOMKeyframesDefinition;
+}
+
+export const rowsIn = (first = 0): AnimationOptions => ({
+  opacity: { duration: 0.26, ease: "easeOut" },
+  filter: { duration: 0.32, ease: "easeOut" },
+  y: growSpring,
+  delay: rowDelay(first),
+});
+/** The More menu's rows fade back together as it closes. */
+export const rowsOut: Transition = { duration: 0.12, ease: "easeIn" };
+
+/**
+ * A spring sampled as a CSS linear() easing, for the CSS transitions that move
+ * with the menus (the bar icons' scrub scale, the Display menu and hints).
+ */
+function linearEasing(options: typeof growSpring | typeof cornerSpring, durationMs: number) {
+  const points = 40;
+  // Tiny rest thresholds keep the sampled curve from snapping to 1 before it ends.
+  const generator = spring({ ...options, keyframes: [0, 1], restDelta: 1e-6, restSpeed: 1e-6 });
+  const values = Array.from({ length: points }, (_, i) =>
+    i === points - 1
+      ? 1
+      : Math.round(generator.next((durationMs * i) / (points - 1)).value * 1000) / 1000,
+  );
+  return `linear(${values.join(", ")})`;
+}
+
+/** cornerSpring over 750ms: about 13% past its target before it settles. */
+export const cornerSpringEase = linearEasing(cornerSpring, 750);
