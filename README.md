@@ -20,7 +20,7 @@ Run `pnpm run ready` from `web/`, or from the root for every workspace package, 
 
 ## Hosting
 
-Vercel builds from the repository root using [`vercel.json`](vercel.json): it installs with the root lockfile, runs `pnpm build` and publishes `web/dist`. A rewrite sends paths that are not files to `index.html`, so reloading a deep link such as `/experiments/mobile-navigation/settings` opens the SPA instead of a 404. The Vercel project's Root Directory must be the repository root for this file to apply.
+Vercel uses [`vercel.json`](vercel.json): it installs with the root lockfile, runs `pnpm build` and publishes `dist`. From the repository root, `pnpm build` builds every workspace package and copies `web/dist` to `dist`; with the project's Root Directory set to `web`, the same command builds the lab straight into `web/dist`. A rewrite sends paths that are not files to `index.html`, so reloading a deep link such as `/experiments/mobile-navigation/settings` opens the SPA instead of a 404.
 
 ## GitHub Actions
 

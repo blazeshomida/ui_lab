@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "pnpm --recursive run build",
+    "build": "pnpm --recursive run build && node scripts/collect-dist.mjs",
     "ready": "pnpm --recursive run ready"
   },
   "devEngines": {
