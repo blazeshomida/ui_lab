@@ -17,6 +17,14 @@ const highlight =
   "hover:bg-foreground/10 dark:hover:bg-foreground/10 aria-expanded:bg-foreground/10 data-popup-open:bg-foreground/10";
 
 /**
+ * Button's transition-all also animates the visibility a button inherits, so
+ * one inside the More panel stays hidden, and skipped by Tab, until the first
+ * animation frame after the panel shows. These are the properties it needs.
+ */
+const transition =
+  "transition-[color,background-color,border-color,outline-color,box-shadow,translate]";
+
+/**
  * A ghost button at a Luma size. `glass` buttons sit on the translucent
  * chrome and keep the 2px focus outline from mobile-navigation.css, because
  * Luma's 30% ring is too faint on light glass; the rest use Luma's ring.
@@ -29,6 +37,7 @@ export function ghostButtonClass(
   return cn(
     buttonVariants({ variant: "ghost", size }),
     "mobile-lab-tap",
+    transition,
     highlight,
     glass && "focus-visible:border-transparent focus-visible:ring-0",
     ...extra,
