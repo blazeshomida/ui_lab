@@ -11,10 +11,14 @@ import {
   contentOut,
   contentShown,
   cornerGrowTransition,
+  instant,
   reducedFade,
+  hideRows,
+  rowHidden,
+  rowsIn,
   surfaceFold,
 } from "./menu-motion";
-import { menuContentClass } from "./styles";
+import { glassClass, menuContentClass } from "./styles";
 
 interface MorphMenuPopupProps {
   open: boolean;
@@ -23,7 +27,10 @@ interface MorphMenuPopupProps {
   corner: "bottom-end" | "top-end";
   /** The open surface's corner radius. */
   radius: number;
+  /** For the glass surface; a hook for tests. */
   className: string;
+  /** Sizes the rows, and so the open surface. */
+  contentClassName: string;
   "aria-label"?: string | undefined;
   children: ReactNode;
 }
@@ -45,6 +52,7 @@ export function MorphMenuPopup({
   corner,
   radius,
   className,
+  contentClassName,
   children,
   ...props
 }: MorphMenuPopupProps) {
@@ -59,9 +67,11 @@ export function MorphMenuPopup({
     if (!popup || !content || !origin) return;
     const from = { w: origin.width, h: origin.height };
     const to = { w: content.offsetWidth, h: content.offsetHeight };
+    const rows = [...content.children];
     if (reduceMotion) {
       animate(popup, { "--sw": px(to.w), "--sh": px(to.h), "--sr": px(radius) }, { duration: 0 });
       animate(content, open ? { opacity: 1 } : { opacity: 0 }, reducedFade);
+      animate(rows, { opacity: 1, filter: "none", y: 0 }, instant);
       return;
     }
     if (open) {
@@ -80,6 +90,8 @@ export function MorphMenuPopup({
       );
       // The content isn't an ancestor of any glass, so its blur can rest at 0px.
       animate(content, { opacity: contentShown.opacity, filter: contentShown.filter }, contentIn);
+      // The rows sharpen in turn, rising toward the corner the menu grows from.
+      animate(rows, hideRows(rows, corner === "top-end" ? -rowHidden.y : rowHidden.y), rowsIn(1));
     } else {
       animate(
         popup,
@@ -87,15 +99,38 @@ export function MorphMenuPopup({
         surfaceFold,
       );
       animate(content, { ...contentHidden }, contentOut);
+      // Base UI unmounts the popup once its own fade ends.
+      animate(rows, { opacity: 0 }, { duration: 0.1 });
     }
-  }, [animate, open, radius, reduceMotion, scope, source]);
+  }, [animate, corner, open, radius, reduceMotion, scope, source]);
 
   return (
-    <Menu.Popup ref={scope} className="mobile-lab-morph-popup" data-morph={corner} {...props}>
-      <span className={`mobile-lab-morph-surface ${className}`} aria-hidden="true" />
+    <Menu.Popup
+      ref={scope}
+      // Base UI waits for this fade before it unmounts, while the surface folds back.
+      className="mobile-lab-morph-popup group/morph relative outline-none [--sh:var(--morph-h,44px)] [--sr:calc(var(--sh)/2)] [--sw:var(--morph-w,44px)] data-ending-style:opacity-0 data-ending-style:[transition:opacity_100ms_ease-in_120ms]"
+      data-morph={corner}
+      {...props}
+    >
+      <span
+        className={cn(
+          "mobile-lab-morph-surface absolute right-0 bottom-0 h-(--sh) w-(--sw) rounded-(--sr) group-data-[morph=top-end]/morph:top-0 group-data-[morph=top-end]/morph:bottom-auto",
+          glassClass,
+          "shadow-[0_16px_48px_rgb(0_0_0/22%)]",
+          className,
+        )}
+        aria-hidden="true"
+      />
+      {/* The rows are clipped to the surface's rectangle as it grows. */}
       <div
         ref={contentRef}
-        className={cn("mobile-lab-morph-content mobile-lab-stagger", menuContentClass)}
+        className={cn(
+          "mobile-lab-morph-content relative text-popover-foreground opacity-0 blur-[8px] motion-reduce:filter-none",
+          "[clip-path:inset(calc(100%_-_var(--sh))_0_0_calc(100%_-_var(--sw))_round_var(--sr))]",
+          "group-data-[morph=top-end]/morph:[clip-path:inset(0_0_calc(100%_-_var(--sh))_calc(100%_-_var(--sw))_round_var(--sr))]",
+          menuContentClass,
+          contentClassName,
+        )}
       >
         {children}
       </div>

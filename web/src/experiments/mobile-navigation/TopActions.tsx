@@ -4,6 +4,7 @@ import type { RefObject } from "react";
 
 import { Menu } from "@base-ui/react/menu";
 import { Toolbar } from "@base-ui/react/toolbar";
+import { cn } from "cn";
 import { Ellipsis, ListFilter, SlidersHorizontal } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useRef, useState } from "react";
@@ -13,7 +14,7 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { usePortalContainer } from "./experiment-context";
 import { reducedFade, sourceHidden, sourceIn, sourceOut, sourceShown } from "./menu-motion";
 import { MorphMenuPopup } from "./MorphMenuPopup";
-import { ghostButtonClass } from "./styles";
+import { ghostButtonClass, glassClass, menuLinkFocusClass } from "./styles";
 
 interface TopAction {
   label: string;
@@ -77,7 +78,8 @@ function TopActionMenu({ action, group, open, onOpenChange }: TopActionMenuProps
           align="end"
           // A negative offset lays the menu over the capsule, anchored at its top-right corner.
           sideOffset={({ anchor }) => -anchor.height}
-          className="mobile-lab-menu-positioner"
+          // The surface starts as the whole capsule (Base UI's anchor size).
+          className="mobile-lab-menu-positioner z-30 [--morph-h:var(--anchor-height,44px)] [--morph-w:var(--anchor-width,44px)]"
         >
           <MorphMenuPopup
             open={open}
@@ -85,9 +87,10 @@ function TopActionMenu({ action, group, open, onOpenChange }: TopActionMenuProps
             corner="top-end"
             radius={22}
             className="mobile-lab-top-menu"
+            contentClassName="w-50"
           >
             {action.items.map((item) => (
-              <DropdownMenuItem key={item} className="mobile-lab-menu-link">
+              <DropdownMenuItem key={item} className={menuLinkFocusClass}>
                 {item}
               </DropdownMenuItem>
             ))}
@@ -108,9 +111,14 @@ export function TopActions({ id, label }: { id: DestinationId; label: string }) 
   return (
     // The wrapper is the menu's anchor: it keeps the capsule's resting size and
     // place while the capsule itself pinches, blurs and fades into the menu.
-    <div ref={groupRef} className="mobile-lab-top-actions-anchor">
+    <div ref={groupRef} className="mobile-lab-top-actions-anchor flex flex-none">
       <Toolbar.Root
-        className="mobile-lab-top-actions mobile-lab-glass"
+        // 44px tall against the bottom bar's 60px; Motion shrinks, blurs and fades it while
+        // its menu is open, so it can't be pressed then.
+        className={cn(
+          "mobile-lab-top-actions mobile-lab-glass flex h-11 flex-none origin-center items-center rounded-full px-0.5 data-[menu-open=true]:pointer-events-none",
+          glassClass,
+        )}
         data-menu-open={openAction !== null}
         aria-label={`${label} actions`}
         render={

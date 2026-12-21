@@ -29,6 +29,7 @@ import {
   toList,
 } from "./navigation-preferences";
 import {
+  floatingClass,
   ghostButtonClass,
   groupClass,
   rowClass,
@@ -92,7 +93,13 @@ function CustomizeRow({
       dragControls={controls}
       onDragEnd={() => onDragEnd(id)}
       transition={reorderSpring}
-      className={rowClass("xs", {}, hidden && "mobile-lab-row-muted text-muted-foreground")}
+      // Motion positions the rows; the dragged one keeps its card surface.
+      className={rowClass(
+        "xs",
+        {},
+        "bg-muted",
+        hidden && "mobile-lab-row-muted text-muted-foreground",
+      )}
       data-customize-row={id}
       data-section={hidden ? "hidden" : "visible"}
       data-in-bar={inBar}
@@ -177,7 +184,10 @@ function SectionInfo({ section, label }: { section: keyof typeof sectionHints; l
         side="top"
         align="start"
         sideOffset={6}
-        className="mobile-lab-hint-popup mobile-lab-floating w-auto max-w-[min(18rem,var(--available-width))] animate-none!"
+        className={cn(
+          "mobile-lab-hint-popup w-auto max-w-[min(18rem,var(--available-width))] animate-none!",
+          floatingClass,
+        )}
       >
         <PopoverDescription className="text-popover-foreground">
           {sectionHints[section]}
@@ -341,7 +351,14 @@ export function DestinationOrderList() {
         axis="y"
         values={[...list]}
         onReorder={setDraft}
-        className={cn(groupClass, "mobile-lab-split-group gap-0 bg-transparent p-0")}
+        // Pinned and Other are one reorder list split into two cards: the rows carry the
+        // card background and corners, and "Other" sits between them as a section label.
+        className={cn(
+          groupClass,
+          "mobile-lab-split-group gap-0 bg-transparent p-0 [--separator-inset:12px]",
+          "[&>.mobile-lab-list-break+.mobile-lab-row]:rounded-t-3xl [&>.mobile-lab-row]:rounded-none [&>.mobile-lab-row:first-child]:rounded-t-3xl",
+          "[&>.mobile-lab-row:has(+.mobile-lab-list-break)]:rounded-b-3xl [&>.mobile-lab-row:last-child]:rounded-b-3xl",
+        )}
         aria-labelledby={pinnedLabelId}
       >
         {list.map((entry, index) => {
