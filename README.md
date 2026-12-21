@@ -18,6 +18,10 @@ pnpm dev
 
 Run `pnpm run ready` from `web/`, or from the root for every workspace package, for formatting, linting, type checking, tests and a production build.
 
+## Hosting
+
+Vercel builds from the repository root using [`vercel.json`](vercel.json): it installs with the root lockfile, runs `pnpm build` and publishes `web/dist`. A rewrite sends paths that are not files to `index.html`, so reloading a deep link such as `/experiments/mobile-navigation/settings` opens the SPA instead of a 404. The Vercel project's Root Directory must be the repository root for this file to apply.
+
 ## GitHub Actions
 
 **Ready** runs on pull requests and pushes to `main`, and can also be run manually. It installs the locked dependencies and runs the React readiness checks without changing files.
