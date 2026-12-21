@@ -54,6 +54,16 @@ describe("tasks", () => {
     expect(titles(tasksInList(next, "inbox"))).toEqual(["Book flights"]);
   });
 
+  it("replaces the whole list with the one another tab saved", () => {
+    const saved = apply(start, { type: "delete", id: "a" }, { type: "toggle", id: "b" });
+    const next = apply(start, { type: "replace", tasks: saved });
+    expect(next).toBe(saved);
+    expect(apply(next, { type: "add", id: "d", title: "Pay rent", list: "inbox" })).toEqual([
+      ...saved,
+      { id: "d", title: "Pay rent", done: false, list: "inbox" },
+    ]);
+  });
+
   it("reads saved tasks and drops anything malformed", () => {
     const saved = JSON.stringify([
       { id: "a", title: "Buy milk", done: false, list: "inbox" },

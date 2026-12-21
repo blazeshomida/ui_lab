@@ -45,9 +45,13 @@ export type TaskAction =
   | { type: "toggle"; id: string }
   | { type: "delete"; id: string }
   | { type: "move"; id: string; offset: -1 | 1 }
-  | { type: "moveToList"; id: string; list: ListId };
+  | { type: "moveToList"; id: string; list: ListId }
+  | { type: "replace"; tasks: readonly Task[] };
 
-/** Every change to the task list. Titles are trimmed; an empty title changes nothing. */
+/**
+ * Every change to the task list. Titles are trimmed; an empty title changes nothing.
+ * `replace` takes the whole list another tab saved, so this tab carries on from it.
+ */
 export function tasksReducer(tasks: readonly Task[], action: TaskAction): readonly Task[] {
   switch (action.type) {
     case "add": {
@@ -72,6 +76,8 @@ export function tasksReducer(tasks: readonly Task[], action: TaskAction): readon
       // A task moved to another list goes to the end of it.
       return [...tasks.filter((item) => item.id !== action.id), { ...task, list: action.list }];
     }
+    case "replace":
+      return action.tasks;
     default: {
       const unknown: never = action;
       return unknown;

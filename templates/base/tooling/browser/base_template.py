@@ -84,6 +84,29 @@ def verify_tasks(page: Page, width: int, height: int) -> None:
     print(f"{width}x{height}: add, complete, reorder, rename, cancel, move between lists, deep-link reload, delete and saved storage passed", flush=True)
 
 
+def verify_two_tabs(first: Page, second: Page) -> None:
+    first.goto(BASE + ROUTE + "/")
+    first.evaluate("() => localStorage.clear()")
+    first.reload()
+    second.goto(BASE + ROUTE + "/")
+
+    # Each tab takes what the other saved, so neither writes over the other's changes.
+    add(first, "From the first tab")
+    expect(second.get_by_role("checkbox", name="From the first tab")).to_be_visible()
+    add(second, "From the second tab")
+    expect(first.get_by_role("checkbox", name="From the second tab")).to_be_visible()
+    first.get_by_role("button", name="Delete From the first tab").click()
+    expect(second.get_by_role("checkbox", name="From the first tab")).to_have_count(0)
+    second.get_by_role("checkbox", name="From the second tab").click()
+    expect(first.get_by_role("checkbox", name="From the second tab")).to_be_checked()
+
+    first.reload()
+    assert task_titles(first) == ["From the second tab"], task_titles(first)
+    tasks = json.loads(first.evaluate(f"() => localStorage.getItem('{STORAGE_KEY}')"))
+    assert tasks == [{**tasks[0], "title": "From the second tab", "done": True}], tasks
+    print("Two tabs: adds, deletes and completions in one tab show in the other and both survive a reload", flush=True)
+
+
 def verify_home_screen_setup(page: Page) -> None:
     page.goto(BASE + ROUTE + "/")
     viewport = page.locator('meta[name="viewport"]').get_attribute("content") or ""
@@ -123,6 +146,12 @@ def main() -> None:
             page.on("pageerror", lambda error: errors.append(str(error)))
             verify_tasks(page, width, height)
             page.close()
+        context = browser.new_context(viewport={"width": 390, "height": 844})
+        first, second = context.new_page(), context.new_page()
+        for tab in (first, second):
+            tab.on("pageerror", lambda error: errors.append(str(error)))
+        verify_two_tabs(first, second)
+        context.close()
         page = browser.new_page(viewport={"width": 390, "height": 844})
         page.on("pageerror", lambda error: errors.append(str(error)))
         verify_home_screen_setup(page)
