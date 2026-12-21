@@ -40,10 +40,12 @@ jobs:
         working-directory: .
         run: vp install --frozen-lockfile
 
-      - name: Format web project
-        run: vp fmt
+      - name: Format every workspace package
+        working-directory: .
+        run: pnpm --recursive exec vp fmt
 
-      - name: Verify formatted project
+      - name: Verify formatted packages
+        working-directory: .
         run: pnpm run ready
 
       - name: Commit and push formatting changes
@@ -51,7 +53,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git add -u -- web
+          git add -u -- web templates
           if git diff --cached --quiet; then
             echo "No formatting changes."
             exit 0
@@ -59,6 +61,6 @@ jobs:
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "style(web): 🎨 format source"
+          git commit -m "style(workspace): 🎨 format source"
           gh auth setup-git
           git push origin "HEAD:${GITHUB_REF}"
