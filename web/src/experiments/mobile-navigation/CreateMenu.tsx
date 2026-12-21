@@ -3,6 +3,7 @@ import { FilePenLine, FolderPlus, NotebookPen, Plus, Zap } from "lucide-react";
 import { useRef } from "react";
 
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 
 import { usePortalContainer } from "./experiment-context";
 import { MorphMenuPopup } from "./MorphMenuPopup";
@@ -56,20 +57,20 @@ export function CreateMenu({ open, onOpenChange }: CreateMenuProps) {
             open={open}
             source={triggerRef}
             corner="bottom-end"
-            radius={28}
+            radius={22}
             className="mobile-lab-create-menu"
             aria-label="Create"
           >
-            <Menu.Item className="mobile-lab-create-item">
+            <DropdownMenuItem className="mobile-lab-create-item">
               <primaryAction.icon aria-hidden="true" />
-              <span>{primaryAction.label}</span>
-            </Menu.Item>
-            <Menu.Separator className="mobile-lab-create-separator" />
+              {primaryAction.label}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator className="mobile-lab-create-separator" />
             {createActions.map(({ label, icon: Icon }) => (
-              <Menu.Item key={label} className="mobile-lab-create-item">
+              <DropdownMenuItem key={label} className="mobile-lab-create-item">
                 <Icon aria-hidden="true" />
-                <span>{label}</span>
-              </Menu.Item>
+                {label}
+              </DropdownMenuItem>
             ))}
           </MorphMenuPopup>
         </Menu.Positioner>

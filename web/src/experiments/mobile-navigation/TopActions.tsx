@@ -8,6 +8,8 @@ import { Ellipsis, ListFilter, SlidersHorizontal } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useRef, useState } from "react";
 
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+
 import { usePortalContainer } from "./experiment-context";
 import { reducedFade, sourceHidden, sourceIn, sourceOut, sourceShown } from "./menu-motion";
 import { MorphMenuPopup } from "./MorphMenuPopup";
@@ -81,13 +83,13 @@ function TopActionMenu({ action, group, open, onOpenChange }: TopActionMenuProps
             open={open}
             source={group}
             corner="top-end"
-            radius={20}
+            radius={22}
             className="mobile-lab-top-menu"
           >
             {action.items.map((item) => (
-              <Menu.Item key={item} className="mobile-lab-menu-link">
-                <span>{item}</span>
-              </Menu.Item>
+              <DropdownMenuItem key={item} className="mobile-lab-menu-link">
+                {item}
+              </DropdownMenuItem>
             ))}
           </MorphMenuPopup>
         </Menu.Positioner>

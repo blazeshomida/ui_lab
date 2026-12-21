@@ -2,6 +2,7 @@ import type { MobileDestination } from "./destinations";
 import type { ReactNode, Ref } from "react";
 
 import { Link } from "@tanstack/react-router";
+import { cn } from "cn";
 import { ArrowUpDown, ChevronsUpDown } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useNavigationPreferences } from "./experiment-context";
 import { menuDestinations } from "./navigation-preferences";
 import { workspaceName } from "./NavigationSheets";
-import { ghostButtonClass } from "./styles";
+import { ghostButtonClass, menuItemClass } from "./styles";
 
 export type MenuSheet = "workspaces" | "customize";
 
@@ -113,12 +114,15 @@ export function DestinationMenu({
               key={id}
               to={to}
               activeOptions={{ exact: true, includeSearch: false, includeHash: false }}
-              className="mobile-lab-menu-link"
+              className={cn(
+                menuItemClass,
+                "mobile-lab-menu-link cursor-pointer hover:bg-foreground/10 aria-[current=page]:bg-foreground/10",
+              )}
               data-menu-destination={id}
               onClick={onNavigate}
             >
-              <Icon aria-hidden="true" size={20} />
-              <span>{label}</span>
+              <Icon aria-hidden="true" />
+              {label}
             </Link>
           ))}
         </div>

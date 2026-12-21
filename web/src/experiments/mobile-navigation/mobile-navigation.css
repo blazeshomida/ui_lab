@@ -175,7 +175,7 @@
   content: "";
   position: absolute;
   top: 0;
-  inset-inline: var(--separator-inset, 12px);
+  inset-inline: var(--separator-inset, 16px);
   height: 1px;
   background: var(--border);
   pointer-events: none;
@@ -191,6 +191,7 @@
 }
 
 .mobile-lab-split-group > .mobile-lab-row {
+  --separator-inset: 12px;
   border-radius: 0;
   background: var(--muted);
 }
@@ -205,21 +206,6 @@
 .mobile-lab-split-group > .mobile-lab-row:last-child {
   border-bottom-left-radius: var(--radius-3xl);
   border-bottom-right-radius: var(--radius-3xl);
-}
-
-/* Above the sheets (40 and 41), so a hint opened inside the Customize sheet isn't hidden behind it. */
-.mobile-lab-hint-positioner {
-  z-index: 50;
-}
-
-.mobile-lab-hint-popup {
-  max-width: min(260px, var(--available-width));
-  padding: 10px 12px;
-  border-radius: 14px;
-  box-shadow: 0 10px 30px rgb(0 0 0 / 18%);
-  font-size: 13px;
-  line-height: 1.4;
-  outline: none;
 }
 
 /* Reorder items are positioned by Motion; give the dragged row a surface. */
@@ -404,12 +390,6 @@ li[data-customize-row] {
 }
 .mobile-lab-stagger > :nth-child(n + 10) {
   --i: 10;
-}
-
-/* The current row uses the indicator's fill, which reads on the light glass. */
-.mobile-lab-expanded .mobile-lab-menu-link:hover,
-.mobile-lab-expanded .mobile-lab-menu-link[aria-current="page"] {
-  background: var(--mobile-indicator);
 }
 
 .mobile-lab-bar .mobile-lab-slot {
@@ -599,50 +579,10 @@ li[data-customize-row] {
 
 .mobile-lab-create-positioner .mobile-lab-morph-content {
   min-width: 220px;
-  padding: 8px;
 }
 
 .mobile-lab-menu-positioner .mobile-lab-morph-content {
   width: 200px;
-  padding: 6px;
-}
-
-.mobile-lab-menu-positioner .mobile-lab-morph-content .mobile-lab-menu-link {
-  border-radius: 12px;
-  font-size: 14px;
-  cursor: default;
-  outline: none;
-}
-
-.mobile-lab-menu-positioner .mobile-lab-morph-content .mobile-lab-menu-link[data-highlighted] {
-  background: var(--mobile-highlight);
-}
-
-.mobile-lab-create-item {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-height: 48px;
-  padding: 10px 14px;
-  border-radius: 18px;
-  font-size: 16px;
-  cursor: default;
-  outline: none;
-}
-
-.mobile-lab-create-item svg {
-  width: 21px;
-  height: 21px;
-}
-
-.mobile-lab-create-item[data-highlighted] {
-  background: var(--mobile-indicator);
-}
-
-.mobile-lab-create-separator {
-  height: 1px;
-  margin: 4px 14px;
-  background: var(--mobile-separator);
 }
 
 .mobile-lab-create svg {
@@ -672,25 +612,6 @@ li[data-customize-row] {
   z-index: 30;
 }
 
-.mobile-lab-menu {
-  width: 200px;
-  padding: 6px;
-  border-radius: 20px;
-  box-shadow: 0 10px 40px rgb(0 0 0 / 20%);
-  outline: none;
-}
-
-.mobile-lab-menu .mobile-lab-menu-link {
-  border-radius: 12px;
-  font-size: 14px;
-  cursor: default;
-  outline: none;
-}
-
-.mobile-lab-menu .mobile-lab-menu-link[data-highlighted] {
-  background: var(--mobile-highlight);
-}
-
 /*
  * Every other floating surface (the Display menu, section hints): the same
  * translucent glass, growing out of Base UI's anchor point (--transform-origin)
@@ -718,26 +639,6 @@ li[data-customize-row] {
   transition:
     scale 180ms cubic-bezier(0.4, 0, 1, 1),
     opacity 140ms ease-in;
-}
-
-.mobile-lab-menu-link {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-height: 44px;
-  padding: 10px 14px;
-  border-radius: 999px;
-  font-size: 15px;
-  color: inherit;
-}
-
-.mobile-lab-menu-link span {
-  flex: 1;
-}
-
-.mobile-lab-menu-link:hover,
-.mobile-lab-menu-link[aria-current="page"] {
-  background: var(--mobile-highlight);
 }
 
 /* Sheets */
