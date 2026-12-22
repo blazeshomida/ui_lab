@@ -218,7 +218,7 @@ function TaskRow({ task, reorder, showList = false }: TaskRowProps) {
         ) : (
           <label
             htmlFor={checkboxId}
-            className="group/title grid min-w-0 flex-1 gap-0.5 py-2 text-base font-medium break-words"
+            className="group/title grid min-w-0 flex-1 gap-0.5 py-2 text-base font-medium wrap-anywhere"
             data-done={task.done}
           >
             <span className="mobile-lab-task-title group-data-[done=true]/title:text-muted-foreground group-data-[done=true]/title:line-through">

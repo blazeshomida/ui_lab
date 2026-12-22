@@ -32,7 +32,7 @@ function ItemSeparator({ className, ...props }: React.ComponentProps<typeof Sepa
 }
 
 const itemVariants = cva(
-  "group/item relative flex w-full flex-nowrap items-center rounded-2xl border text-left text-sm transition-colors duration-100 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-default [&:is(a,button)]:cursor-pointer [&:is(a,button)]:not-disabled:hover:bg-foreground/5 [[data-slot=item]+&]:before:pointer-events-none [[data-slot=item]+&]:before:absolute [[data-slot=item]+&]:before:inset-x-(--separator-inset,16px) [[data-slot=item]+&]:before:top-0 [[data-slot=item]+&]:before:h-px [[data-slot=item]+&]:before:bg-border",
+  "group/item relative flex w-full flex-wrap items-center rounded-2xl border text-left text-sm transition-colors duration-100 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-default [&:is(a,button)]:cursor-pointer [&:is(a,button)]:not-disabled:hover:bg-foreground/5 [[data-slot=item]+&]:before:pointer-events-none [[data-slot=item]+&]:before:absolute [[data-slot=item]+&]:before:inset-x-(--separator-inset,16px) [[data-slot=item]+&]:before:top-0 [[data-slot=item]+&]:before:h-px [[data-slot=item]+&]:before:bg-border",
   {
     variants: {
       variant: {
