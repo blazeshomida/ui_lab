@@ -7,12 +7,14 @@ import { cn } from "cn";
 import { ChevronLeft } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
+import { buttonVariants } from "@/components/ui/button";
+
 import { BottomNavigation } from "./BottomNavigation";
 import { destinationForRoute, nestedPageForRoute } from "./destinations";
 import { ExperimentContext } from "./experiment-context";
 import { cornerSpringEase } from "./menu-motion";
 import { defaultPreferences } from "./navigation-preferences";
-import { ghostButtonClass, glassClass } from "./styles";
+import { glassClass } from "./styles";
 import { TopActions } from "./TopActions";
 
 const darkQuery = "(prefers-color-scheme: dark)";
@@ -108,10 +110,9 @@ export function MobileNavigation() {
               <div className="mobile-lab-toolbar mobile-lab-toolbar-nested flex min-h-11 items-center gap-3">
                 <Link
                   to="/settings"
-                  className={ghostButtonClass(
-                    "icon-lg",
-                    { glass: true },
-                    "mobile-lab-back mobile-lab-glass",
+                  className={cn(
+                    buttonVariants({ variant: "ghost", size: "icon-lg" }),
+                    "mobile-lab-back mobile-lab-glass touch-target-44 focus-outline-inset focus-visible:border-transparent focus-visible:ring-0",
                     glassClass,
                   )}
                   aria-label="Back to Settings"

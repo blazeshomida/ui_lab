@@ -9,14 +9,7 @@ import { Button } from "@/components/ui/button";
 
 import { useNavigationPreferences } from "./experiment-context";
 import { menuDestinations } from "./navigation-preferences";
-import {
-  ghostButtonClass,
-  menuItemClass,
-  menuLinkFocusClass,
-  slotClass,
-  slotIconClass,
-  slotScrubScaleClass,
-} from "./styles";
+import { menuItemClass, slotClass, slotIconClass, slotScrubScaleClass } from "./styles";
 
 export type MenuSheet = "customize";
 
@@ -104,15 +97,17 @@ export function DestinationMenu({
       >
         {/* The lab's header opened a workspace switcher; a todo app has one space, so it names the app. */}
         <span className="mobile-lab-app-name px-3 font-medium">Todo</span>
-        <button
+        <Button
           type="button"
-          className={ghostButtonClass("icon-lg", { glass: true }, "mobile-lab-expanded-icon")}
+          variant="ghost"
+          size="icon-lg"
+          className="mobile-lab-expanded-icon touch-target-44 focus-outline-inset focus-visible:border-transparent focus-visible:ring-0"
           aria-haspopup="dialog"
           aria-label="Customize tabs"
           onClick={() => onOpenSheet("customize")}
         >
           <ArrowUpDown aria-hidden="true" size={19} />
-        </button>
+        </Button>
       </header>
       <nav
         aria-label="All destinations"
@@ -126,7 +121,7 @@ export function DestinationMenu({
               activeOptions={{ exact: true, includeSearch: false, includeHash: false }}
               className={cn(
                 menuItemClass,
-                menuLinkFocusClass,
+                "mobile-lab-menu-link focus-outline-inset",
                 "cursor-pointer hover:bg-foreground/10 aria-[current=page]:bg-foreground/10",
               )}
               data-menu-destination={id}

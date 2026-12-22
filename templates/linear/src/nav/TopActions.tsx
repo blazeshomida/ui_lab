@@ -9,6 +9,7 @@ import { Ellipsis } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 
 import { tasksInList } from "../tasks";
@@ -16,7 +17,7 @@ import { useTasks } from "../use-tasks";
 import { useHideCompleted, usePortalContainer } from "./experiment-context";
 import { reducedFade, sourceHidden, sourceIn, sourceOut, sourceShown } from "./menu-motion";
 import { MorphMenuPopup } from "./MorphMenuPopup";
-import { ghostButtonClass, glassClass, menuLinkFocusClass } from "./styles";
+import { glassClass } from "./styles";
 
 interface TopActionItem {
   label: string;
@@ -89,8 +90,17 @@ function TopActionMenu({ action, group, open, onOpenChange }: TopActionMenuProps
   return (
     <Menu.Root open={open} onOpenChange={(next) => onOpenChange(next)}>
       <Toolbar.Button
-        render={<Menu.Trigger />}
-        className={ghostButtonClass("icon-lg", { glass: true }, "mobile-lab-top-action")}
+        render={
+          <Menu.Trigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-lg"
+                className="mobile-lab-top-action touch-target-44 focus-outline-inset focus-visible:border-transparent focus-visible:ring-0"
+              />
+            }
+          />
+        }
         aria-label={action.label}
       >
         <Icon aria-hidden="true" />
@@ -114,12 +124,7 @@ function TopActionMenu({ action, group, open, onOpenChange }: TopActionMenuProps
             contentClassName="w-50"
           >
             {action.items.map((item) => (
-              <DropdownMenuItem
-                key={item.label}
-                className={menuLinkFocusClass}
-                disabled={item.disabled}
-                onClick={item.onSelect}
-              >
+              <DropdownMenuItem key={item.label} disabled={item.disabled} onClick={item.onSelect}>
                 {item.label}
               </DropdownMenuItem>
             ))}

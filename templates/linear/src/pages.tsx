@@ -17,7 +17,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
+import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item";
 
 import { DestinationOrderList } from "./nav/CustomizeTabs";
 import {
@@ -28,25 +30,11 @@ import {
   usePortalContainer,
   useTakeNewTaskRequest,
 } from "./nav/experiment-context";
-import {
-  floatingClass,
-  ghostButtonClass,
-  groupClass,
-  menuLinkFocusClass,
-  rowClass,
-  rowLabelClass,
-  rowMutedIconClass,
-  rowValueClass,
-  sectionLabelClass,
-} from "./nav/styles";
+import { floatingClass, sectionLabelClass } from "./nav/styles";
 import { listLabel, lists, searchTasks, tasksInList } from "./tasks";
 import { newTaskAction, useTasks } from "./use-tasks";
 
 const pageClass = "mobile-lab-page pt-1 pb-7";
-const emptyClass =
-  "mobile-lab-empty rounded-3xl border border-dashed px-3 py-6 text-center text-sm text-muted-foreground";
-/** 16px text keeps iOS from zooming in when a field is focused. */
-const fieldClass = "h-11 text-base md:text-base";
 
 /** One list: a field to add a task, then its tasks in order. */
 export function ListPage({ list }: { list: ListId }) {
@@ -86,7 +74,6 @@ export function ListPage({ list }: { list: ListId }) {
           placeholder={`Add to ${listLabel(list)}`}
           autoComplete="off"
           enterKeyHint="done"
-          className={fieldClass}
         />
         <Button type="submit" size="lg" className="h-11">
           Add
@@ -96,11 +83,13 @@ export function ListPage({ list }: { list: ListId }) {
         {open} open{hideCompleted && items.length > open ? ", completed hidden" : ""}
       </h2>
       {shown.length === 0 ? (
-        <p className={emptyClass}>
-          {items.length === 0 ? `Nothing in ${listLabel(list)} yet.` : "Everything here is done."}
-        </p>
+        <Empty className="mobile-lab-empty">
+          <EmptyDescription>
+            {items.length === 0 ? `Nothing in ${listLabel(list)} yet.` : "Everything here is done."}
+          </EmptyDescription>
+        </Empty>
       ) : (
-        <ol className={groupClass}>
+        <ItemGroup render={<ol />} className="mobile-lab-group">
           {shown.map((task, index) => (
             <TaskRow
               key={task.id}
@@ -111,7 +100,7 @@ export function ListPage({ list }: { list: ListId }) {
               }
             />
           ))}
-        </ol>
+        </ItemGroup>
       )}
     </section>
   );
@@ -125,13 +114,15 @@ export function CompletedPage() {
     <section className={pageClass}>
       <h2 className={cn("mt-4 mb-2.5", sectionLabelClass)}>{done.length} completed</h2>
       {done.length === 0 ? (
-        <p className={emptyClass}>Tasks you complete will appear here.</p>
+        <Empty className="mobile-lab-empty">
+          <EmptyDescription>Tasks you complete will appear here.</EmptyDescription>
+        </Empty>
       ) : (
-        <ol className={groupClass}>
+        <ItemGroup render={<ol />} className="mobile-lab-group">
           {done.map((task) => (
             <TaskRow key={task.id} task={task} showList />
           ))}
-        </ol>
+        </ItemGroup>
       )}
     </section>
   );
@@ -148,23 +139,25 @@ export function SearchPage() {
         type="search"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        className={cn("mobile-lab-search mt-4", fieldClass)}
+        className="mobile-lab-search mt-4"
         placeholder="Search tasks"
         aria-label="Search tasks"
         enterKeyHint="search"
       />
       {query.trim() === "" ? null : results.length === 0 ? (
-        <p className={cn("mt-6", emptyClass)}>No tasks match.</p>
+        <Empty className="mobile-lab-empty mt-6">
+          <EmptyDescription>No tasks match.</EmptyDescription>
+        </Empty>
       ) : (
         <>
           <h2 className={cn("mt-6 mb-2.5", sectionLabelClass)}>
             {results.length} {results.length === 1 ? "task" : "tasks"}
           </h2>
-          <ol className={groupClass}>
+          <ItemGroup render={<ol />} className="mobile-lab-group">
             {results.map((task) => (
               <TaskRow key={task.id} task={task} showList />
             ))}
-          </ol>
+          </ItemGroup>
         </>
       )}
     </section>
@@ -205,93 +198,96 @@ function TaskRow({ task, reorder, showList = false }: TaskRowProps) {
   }
 
   return (
-    <li className={rowClass("default", {}, "mobile-lab-task gap-3 py-2 pr-2")}>
+    <Item render={<li />} className="mobile-lab-row mobile-lab-task gap-3 py-2 pr-2">
       <Checkbox
         id={checkboxId}
         checked={task.done}
         onCheckedChange={() => dispatch({ type: "toggle", id: task.id })}
       />
-      {editing ? (
-        <Input
-          aria-label={`Rename ${task.title}`}
-          ref={editRef}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={onEditKey}
-          onBlur={save}
-          enterKeyHint="done"
-          className={fieldClass}
-        />
-      ) : (
-        <label
-          htmlFor={checkboxId}
-          className="group/title grid min-w-0 flex-1 gap-0.5 py-2 text-base font-medium break-words"
-          data-done={task.done}
-        >
-          <span className="mobile-lab-task-title group-data-[done=true]/title:text-muted-foreground group-data-[done=true]/title:line-through">
-            {task.title}
-          </span>
-          {showList ? (
-            <span className="mobile-lab-row-detail text-sm font-normal text-muted-foreground">
-              {listLabel(task.list)}
-            </span>
-          ) : null}
-        </label>
-      )}
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          className={ghostButtonClass("icon", {}, "mobile-lab-task-actions flex-none")}
-          aria-label={`Actions for ${task.title}`}
-        >
-          <Ellipsis aria-hidden="true" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          container={container}
-          side="bottom"
-          align="end"
-          sideOffset={4}
-          className={cn("mobile-lab-menu w-auto min-w-44", floatingClass)}
-        >
-          <DropdownMenuItem className={menuLinkFocusClass} onClick={() => setDraft(task.title)}>
-            Rename
-          </DropdownMenuItem>
-          {reorder ? (
-            <>
-              <DropdownMenuItem
-                className={menuLinkFocusClass}
-                disabled={reorder.first}
-                onClick={() => dispatch({ type: "move", id: task.id, offset: -1 })}
-              >
-                Move up
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className={menuLinkFocusClass}
-                disabled={reorder.last}
-                onClick={() => dispatch({ type: "move", id: task.id, offset: 1 })}
-              >
-                Move down
-              </DropdownMenuItem>
-            </>
-          ) : null}
-          {otherList ? (
-            <DropdownMenuItem
-              className={menuLinkFocusClass}
-              onClick={() => dispatch({ type: "moveToList", id: task.id, list: otherList.id })}
-            >
-              Move to {otherList.label}
-            </DropdownMenuItem>
-          ) : null}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            variant="destructive"
-            className={menuLinkFocusClass}
-            onClick={() => dispatch({ type: "delete", id: task.id })}
+      <ItemContent>
+        {editing ? (
+          <Input
+            aria-label={`Rename ${task.title}`}
+            ref={editRef}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={onEditKey}
+            onBlur={save}
+            enterKeyHint="done"
+          />
+        ) : (
+          <label
+            htmlFor={checkboxId}
+            className="group/title grid min-w-0 flex-1 gap-0.5 py-2 text-base font-medium break-words"
+            data-done={task.done}
           >
-            Delete
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </li>
+            <span className="mobile-lab-task-title group-data-[done=true]/title:text-muted-foreground group-data-[done=true]/title:line-through">
+              {task.title}
+            </span>
+            {showList ? (
+              <span className="mobile-lab-row-detail text-sm font-normal text-muted-foreground">
+                {listLabel(task.list)}
+              </span>
+            ) : null}
+          </label>
+        )}
+      </ItemContent>
+      <ItemActions>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon"
+                className="mobile-lab-task-actions touch-target-44 flex-none"
+              />
+            }
+            aria-label={`Actions for ${task.title}`}
+          >
+            <Ellipsis aria-hidden="true" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            container={container}
+            side="bottom"
+            align="end"
+            sideOffset={4}
+            className={cn("mobile-lab-menu w-auto min-w-44", floatingClass)}
+          >
+            <DropdownMenuItem onClick={() => setDraft(task.title)}>Rename</DropdownMenuItem>
+            {reorder ? (
+              <>
+                <DropdownMenuItem
+                  disabled={reorder.first}
+                  onClick={() => dispatch({ type: "move", id: task.id, offset: -1 })}
+                >
+                  Move up
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  disabled={reorder.last}
+                  onClick={() => dispatch({ type: "move", id: task.id, offset: 1 })}
+                >
+                  Move down
+                </DropdownMenuItem>
+              </>
+            ) : null}
+            {otherList ? (
+              <DropdownMenuItem
+                onClick={() => dispatch({ type: "moveToList", id: task.id, list: otherList.id })}
+              >
+                Move to {otherList.label}
+              </DropdownMenuItem>
+            ) : null}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() => dispatch({ type: "delete", id: task.id })}
+            >
+              Delete
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </ItemActions>
+    </Item>
   );
 }
 
@@ -301,14 +297,17 @@ function DisplayRow() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        className={rowClass("default", { interactive: true })}
+      <Item
+        render={<DropdownMenuTrigger />}
+        className="mobile-lab-row"
         aria-label={`Display: ${appearanceLabels[appearance]}`}
       >
-        <span className={rowLabelClass}>Display</span>
-        <span className={rowValueClass}>{appearanceLabels[appearance]}</span>
-        <ChevronsUpDown aria-hidden="true" className={rowMutedIconClass} />
-      </DropdownMenuTrigger>
+        <ItemTitle>Display</ItemTitle>
+        <span className="mobile-lab-row-value flex-none text-muted-foreground">
+          {appearanceLabels[appearance]}
+        </span>
+        <ChevronsUpDown aria-hidden="true" className="size-4 flex-none text-muted-foreground" />
+      </Item>
       <DropdownMenuContent
         container={container}
         side="bottom"
@@ -323,12 +322,7 @@ function DisplayRow() {
           }}
         >
           {(["system", "light", "dark"] as const).map((value) => (
-            <DropdownMenuRadioItem
-              key={value}
-              value={value}
-              closeOnClick
-              className={menuLinkFocusClass}
-            >
+            <DropdownMenuRadioItem key={value} value={value} closeOnClick>
               {appearanceLabels[value]}
             </DropdownMenuRadioItem>
           ))}
@@ -341,20 +335,24 @@ function DisplayRow() {
 export function SettingsPage() {
   return (
     <section className={cn("mobile-lab-settings grid gap-4 pt-4", pageClass)}>
-      <div className={groupClass}>
+      <ItemGroup render={<div />} className="mobile-lab-group">
         <DisplayRow />
-        <Link to="/settings/tabs" className={rowClass("default", { interactive: true })}>
-          <span className={rowLabelClass}>Customize tabs</span>
-          <ChevronRight aria-hidden="true" className={rowMutedIconClass} />
-        </Link>
-      </div>
-      <div className={groupClass}>
+        <Item render={<Link to="/settings/tabs" />} className="mobile-lab-row">
+          <ItemContent>
+            <ItemTitle>Customize tabs</ItemTitle>
+          </ItemContent>
+          <ChevronRight aria-hidden="true" className="size-4 flex-none text-muted-foreground" />
+        </Item>
+      </ItemGroup>
+      <ItemGroup render={<div />} className="mobile-lab-group">
         {/* Outside the template's scope, so a Home Screen app opens the lab in a browser view. */}
-        <a href="/" className={rowClass("default", { interactive: true })}>
-          <span className={rowLabelClass}>UI Lab</span>
-          <ArrowUpRight aria-hidden="true" className={rowMutedIconClass} />
-        </a>
-      </div>
+        <Item render={<a href="/" aria-label="UI Lab" />} className="mobile-lab-row">
+          <ItemContent>
+            <ItemTitle>UI Lab</ItemTitle>
+          </ItemContent>
+          <ArrowUpRight aria-hidden="true" className="size-4 flex-none text-muted-foreground" />
+        </Item>
+      </ItemGroup>
       <p className="mobile-lab-footer pt-4 pb-2 text-center text-sm text-muted-foreground">
         Linear template · UI Lab
       </p>

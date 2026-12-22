@@ -9,6 +9,7 @@ import { Fragment, useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Item, ItemContent, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import {
   Popover,
   PopoverContent,
@@ -28,15 +29,7 @@ import {
   toggleHidden,
   toList,
 } from "./navigation-preferences";
-import {
-  floatingClass,
-  ghostButtonClass,
-  groupClass,
-  rowClass,
-  rowIconClass,
-  rowLabelClass,
-  sectionLabelClass,
-} from "./styles";
+import { floatingClass, sectionLabelClass } from "./styles";
 
 /** The labels between sections of the one reorder list. */
 const listBreakClass = cn(
@@ -87,32 +80,33 @@ function CustomizeRow({
   }
 
   return (
-    <Reorder.Item
-      value={id}
-      dragListener={false}
-      dragControls={controls}
-      onDragEnd={() => onDragEnd(id)}
-      transition={reorderSpring}
+    <Item
+      render={
+        <Reorder.Item
+          value={id}
+          dragListener={false}
+          dragControls={controls}
+          onDragEnd={() => onDragEnd(id)}
+          transition={reorderSpring}
+          whileDrag={{ scale: 1.02, zIndex: 2 }}
+        />
+      }
+      size="xs"
       // Motion positions the rows; the dragged one keeps its card surface.
-      className={rowClass(
-        "xs",
-        {},
-        "bg-muted",
+      className={cn(
+        "mobile-lab-row bg-muted",
         hidden && "mobile-lab-row-muted text-muted-foreground",
       )}
       data-customize-row={id}
       data-section={hidden ? "hidden" : "visible"}
       data-in-bar={inBar}
-      whileDrag={{ scale: 1.02, zIndex: 2 }}
     >
-      <button
+      <Button
         type="button"
         ref={(element) => register(`grip-${id}`, element)}
-        className={ghostButtonClass(
-          "icon-lg",
-          {},
-          "mobile-lab-row-action mobile-lab-grip -ml-2 cursor-grab touch-none text-muted-foreground",
-        )}
+        variant="ghost"
+        size="icon-lg"
+        className="mobile-lab-row-action mobile-lab-grip touch-target-44 -ml-2 cursor-grab touch-none text-muted-foreground"
         // Dragging a row by its grip reorders it rather than swiping the sheet away.
         data-base-ui-swipe-ignore=""
         aria-label={`Reorder ${label}, ${place}. Use arrow keys.`}
@@ -120,32 +114,40 @@ function CustomizeRow({
         onKeyDown={moveWithKeys}
       >
         <GripVertical aria-hidden="true" />
-      </button>
-      <Icon aria-hidden="true" className={rowIconClass} />
-      <span className={rowLabelClass}>{label}</span>
+      </Button>
+      <ItemMedia variant="icon">
+        <Icon aria-hidden="true" />
+      </ItemMedia>
+      <ItemContent>
+        <ItemTitle>{label}</ItemTitle>
+      </ItemContent>
       {hidden ? (
-        <button
+        <Button
           type="button"
           ref={(element) => register(`show-${id}`, element)}
-          className={ghostButtonClass("icon-lg", {}, "mobile-lab-row-action text-muted-foreground")}
+          variant="ghost"
+          size="icon-lg"
+          className="mobile-lab-row-action touch-target-44 text-muted-foreground"
           aria-label={`Show ${label}`}
           onClick={() => onToggleHidden(id)}
         >
           <EyeOff aria-hidden="true" />
-        </button>
+        </Button>
       ) : (
-        <button
+        <Button
           type="button"
           ref={(element) => register(`hide-${id}`, element)}
-          className={ghostButtonClass("icon-lg", {}, "mobile-lab-row-action text-muted-foreground")}
+          variant="ghost"
+          size="icon-lg"
+          className="mobile-lab-row-action touch-target-44 text-muted-foreground"
           aria-label={`Hide ${label}`}
           disabled={hideDisabled}
           onClick={() => onToggleHidden(id)}
         >
           <Eye aria-hidden="true" />
-        </button>
+        </Button>
       )}
-    </Reorder.Item>
+    </Item>
   );
 }
 
@@ -169,11 +171,13 @@ function SectionInfo({ section, label }: { section: keyof typeof sectionHints; l
   return (
     <Popover>
       <PopoverTrigger
-        className={ghostButtonClass(
-          "icon-sm",
-          {},
-          "mobile-lab-section-info text-muted-foreground hover:text-foreground data-popup-open:text-foreground",
-        )}
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="mobile-lab-section-info touch-target-44 text-muted-foreground hover:text-foreground data-popup-open:text-foreground"
+          />
+        }
         aria-label={`About ${label}`}
         data-section-info={section}
       >
@@ -220,7 +224,7 @@ function EmptySection({ section, title, hint }: { section: string; title: string
       <Empty className="mobile-lab-empty-section min-h-12 gap-0.5 rounded-3xl border-[1.5px] border-foreground/18 p-4">
         <EmptyHeader className="gap-0.5">
           <EmptyTitle className="text-sm font-medium text-muted-foreground">{title}</EmptyTitle>
-          <EmptyDescription>{hint}</EmptyDescription>
+          <EmptyDescription className="text-sm/relaxed">{hint}</EmptyDescription>
         </EmptyHeader>
       </Empty>
     </motion.li>
@@ -347,15 +351,12 @@ export function DestinationOrderList() {
         </h2>
         <SectionInfo section="pinned" label="Pinned" />
       </div>
-      <Reorder.Group
-        axis="y"
-        values={[...list]}
-        onReorder={setDraft}
+      <ItemGroup
+        render={<Reorder.Group axis="y" values={[...list]} onReorder={setDraft} />}
         // Pinned and Other are one reorder list split into two cards: the rows carry the
         // card background and corners, and "Other" sits between them as a section label.
         className={cn(
-          groupClass,
-          "mobile-lab-split-group gap-0 bg-transparent p-0 [--separator-inset:12px]",
+          "mobile-lab-group mobile-lab-split-group gap-0 bg-transparent p-0 [--separator-inset:12px]",
           "[&>.mobile-lab-list-break+.mobile-lab-row]:rounded-t-3xl [&>.mobile-lab-row]:rounded-none [&>.mobile-lab-row:first-child]:rounded-t-3xl",
           "[&>.mobile-lab-row:has(+.mobile-lab-list-break)]:rounded-b-3xl [&>.mobile-lab-row:last-child]:rounded-b-3xl",
         )}
@@ -400,7 +401,7 @@ export function DestinationOrderList() {
             </Fragment>
           );
         })}
-      </Reorder.Group>
+      </ItemGroup>
       <Button
         type="button"
         variant="destructive"
