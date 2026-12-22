@@ -34,6 +34,32 @@ def heading(page: Page, title: str):
     return page.get_by_role("heading", level=1, name=title)
 
 
+def verify_long_titles(page: Page, width: int, height: int) -> None:
+    page.goto(BASE + ROUTE + "/")
+    page.evaluate("() => localStorage.clear()")
+    page.reload()
+    for title in (
+        "A long reminder to prepare all the documents before meeting with the team tomorrow morning",
+        "Long task " + "unbroken" * 18,
+        "a" * 165,
+    ):
+        add(page, title)
+        label = page.locator(".mobile-lab-task-title").filter(has_text=title)
+        expect(label).to_have_text(title)
+        layout = label.evaluate("""el => ({
+            height: el.getBoundingClientRect().height,
+            lineHeight: parseFloat(getComputedStyle(el).lineHeight),
+            contentWidth: el.scrollWidth,
+            width: el.clientWidth,
+            pageWidth: document.documentElement.scrollWidth,
+        })""")
+        assert layout["height"] > layout["lineHeight"], (width, title, layout)
+        assert layout["contentWidth"] <= layout["width"], (width, title, layout)
+        assert layout["pageWidth"] <= width, (width, title, layout)
+        task_action(page, title, "Delete")
+    print(f"{width}x{height}: long and unbroken task titles wrap without overflow", flush=True)
+
+
 def verify_lists(page: Page, width: int, height: int) -> None:
     page.goto(BASE + ROUTE + "/")
     page.evaluate("() => localStorage.clear()")
@@ -244,6 +270,11 @@ def main() -> None:
             page.on("pageerror", lambda error: errors.append(str(error)))
             verify_lists(page, width, height)
             page.close()
+            for scheme in ("light", "dark"):
+                page = browser.new_page(viewport={"width": width, "height": height}, is_mobile=True, has_touch=True, color_scheme=scheme)
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                verify_long_titles(page, width, height)
+                page.close()
         for check in (
             verify_create_and_search,
             verify_top_actions_after_history,
