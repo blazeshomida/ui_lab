@@ -1,21 +1,19 @@
-import type { MobileDestination } from "./destinations";
+import type { NavigationDestination, RenderNavigationLink } from "./destination";
 import type { ReactNode, Ref } from "react";
 
-import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
 import { ArrowUpDown, ChevronsUpDown } from "lucide-react";
+import { Fragment } from "react";
 
 import { Button } from "@/components/ui/button";
 
-import { useNavigationPreferences } from "./experiment-context";
-import { menuDestinations } from "./navigation-preferences";
 import { menuItemClass, slotClass, slotIconClass, slotScrubScaleClass } from "./styles";
 
 export type MenuSheet = "customize";
 
 interface MoreButtonProps {
   /** The current destination when it lives under More, not in the bar. */
-  current: MobileDestination | undefined;
+  current: NavigationDestination | undefined;
   indicator: ReactNode;
   open: boolean;
   menuId: string;
@@ -73,21 +71,26 @@ export function MoreButton({
   );
 }
 
-interface DestinationMenuProps {
+interface OverflowMenuProps<D extends NavigationDestination> {
+  destinations: readonly D[];
+  appName: string;
+  renderLink: RenderNavigationLink<D>;
   headerRef: Ref<HTMLElement>;
   listRef: Ref<HTMLDivElement>;
   onNavigate: () => void;
-  onOpenSheet: (sheet: MenuSheet) => void;
+  onOpenSheet?: ((sheet: MenuSheet) => void) | undefined;
 }
 
 /** The expanded bar's contents: the app's name and Customize, then every visible destination. */
-export function DestinationMenu({
+export function OverflowMenu<D extends NavigationDestination>({
+  destinations,
+  appName,
+  renderLink,
   headerRef,
   listRef,
   onNavigate,
   onOpenSheet,
-}: DestinationMenuProps) {
-  const [preferences] = useNavigationPreferences();
+}: OverflowMenuProps<D>) {
   return (
     <>
       <h2 className="sr-only">Destinations</h2>
@@ -96,41 +99,48 @@ export function DestinationMenu({
         className="mobile-lab-expanded-header flex flex-none items-center justify-between border-b border-border pb-2"
       >
         {/* The lab's header opened a workspace switcher; a todo app has one space, so it names the app. */}
-        <span className="mobile-lab-app-name px-3 font-medium">Todo</span>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-lg"
-          className="mobile-lab-expanded-icon touch-target-44 focus-outline-inset focus-visible:border-transparent focus-visible:ring-0"
-          aria-haspopup="dialog"
-          aria-label="Customize tabs"
-          onClick={() => onOpenSheet("customize")}
-        >
-          <ArrowUpDown aria-hidden="true" size={19} />
-        </Button>
+        <span className="mobile-lab-app-name px-3 font-medium">{appName}</span>
+        {onOpenSheet && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-lg"
+            className="mobile-lab-expanded-icon touch-target-44 focus-outline-inset focus-visible:border-transparent focus-visible:ring-0"
+            aria-haspopup="dialog"
+            aria-label="Customize tabs"
+            onClick={() => onOpenSheet("customize")}
+          >
+            <ArrowUpDown aria-hidden="true" size={19} />
+          </Button>
+        )}
       </header>
       <nav
         aria-label="All destinations"
         className="mobile-lab-expanded-list min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1"
       >
         <div ref={listRef}>
-          {menuDestinations(preferences).map(({ id, label, to, icon: Icon }) => (
-            <Link
-              key={id}
-              to={to}
-              activeOptions={{ exact: true, includeSearch: false, includeHash: false }}
-              className={cn(
-                menuItemClass,
-                "mobile-lab-menu-link focus-outline-inset",
-                "cursor-pointer hover:bg-foreground/10 aria-[current=page]:bg-foreground/10",
-              )}
-              data-menu-destination={id}
-              onClick={onNavigate}
-            >
-              <Icon aria-hidden="true" />
-              {label}
-            </Link>
-          ))}
+          {destinations.map((destination) => {
+            const { id, label, icon: Icon } = destination;
+            return (
+              <Fragment key={id}>
+                {renderLink(destination, {
+                  className: cn(
+                    menuItemClass,
+                    "mobile-lab-menu-link focus-outline-inset",
+                    "cursor-pointer hover:bg-foreground/10 aria-[current=page]:bg-foreground/10",
+                  ),
+                  "data-menu-destination": id,
+                  onClick: onNavigate,
+                  children: (
+                    <>
+                      <Icon aria-hidden="true" />
+                      {label}
+                    </>
+                  ),
+                })}
+              </Fragment>
+            );
+          })}
         </div>
       </nav>
     </>

@@ -1,15 +1,14 @@
-import type { MobileDestination } from "./destinations";
+import type { NavigationDestination, RenderNavigationLink } from "./destination";
 import type { MenuSheet } from "./OverflowMenu";
-import type { FocusEvent, MouseEvent } from "react";
+import type { ComponentType, FocusEvent, MouseEvent, ReactNode, RefObject } from "react";
 
-import { Link, useRouter } from "@tanstack/react-router";
 import { cn } from "cn";
 import { animate, LayoutGroup, motion, useReducedMotion } from "motion/react";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { useBarScrub } from "./bar-scrub";
-import { CreateMenu } from "./CreateMenu";
-import { useNavigationPreferences } from "./experiment-context";
+import { barDestinations, slotFor } from "./destination";
+import { LayoutFooter } from "./Layout";
 import {
   contentHidden,
   contentIn,
@@ -30,9 +29,7 @@ import {
   surfaceClose,
   surfaceOpen,
 } from "./menu-motion";
-import { barDestinations, slotFor } from "./navigation-preferences";
-import { CustomizeSheet } from "./NavigationSheets";
-import { DestinationMenu, MoreButton } from "./OverflowMenu";
+import { OverflowMenu, MoreButton } from "./OverflowMenu";
 import { glassClass, slotClass, slotIconClass } from "./styles";
 
 // Bar geometry follows Blaze's reference; the motion is shared with the other
@@ -50,17 +47,36 @@ const percent = (share: number) => `${share * 100}%`;
 const indicatorClass =
   "mobile-lab-indicator pointer-events-none absolute -z-1 rounded-[inherit] bg-foreground/10 shadow-[0_1px_3px_rgb(0_0_0/8%)]";
 
-interface BottomNavigationProps {
-  destination: MobileDestination | undefined;
+interface ActionControl {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }
 
-export function BottomNavigation({ destination }: BottomNavigationProps) {
-  const router = useRouter();
-  const [preferences] = useNavigationPreferences();
-  const tabs = barDestinations(preferences);
-  const activeSlot = slotFor(destination, preferences);
+interface TabBarProps<D extends NavigationDestination> {
+  destination: D | undefined;
+  destinations: readonly D[];
+  appName: string;
+  renderLink: RenderNavigationLink<D>;
+  onSelect: (destination: D) => void;
+  subscribeToNavigation: (onNavigate: () => void) => () => void;
+  renderAction?: (control: ActionControl) => ReactNode;
+  Editor?: ComponentType<ActionControl & { finalFocus: RefObject<HTMLButtonElement | null> }>;
+}
+
+export function TabBar<D extends NavigationDestination>({
+  destination,
+  destinations,
+  appName,
+  renderLink,
+  onSelect,
+  subscribeToNavigation,
+  renderAction,
+  Editor,
+}: TabBarProps<D>) {
+  const tabs = barDestinations(destinations);
+  const activeSlot = slotFor(destination, destinations);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [createOpen, setCreateOpen] = useState(false);
+  const [actionOpen, setActionOpen] = useState(false);
   const reduceMotion = useReducedMotion();
   const layoutGroupId = useId();
   const menuId = useId();
@@ -96,7 +112,7 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
   // Press and slide across the bar to pick a tab; releasing on More opens the menu.
   const scrub = useBarScrub({
     track: trackRef,
-    enabled: !menuOpen && !createOpen,
+    enabled: !menuOpen && !actionOpen,
     activeSlot,
     onSelect(slot) {
       if (slot === "more") {
@@ -104,14 +120,14 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
         return;
       }
       const tab = tabs.find(({ id }) => id === slot);
-      if (tab && slot !== activeSlot) void router.navigate({ to: tab.to });
+      if (tab && slot !== activeSlot) onSelect(tab);
     },
   });
   // While scrubbing, the indicator follows the finger instead of sitting in its slot.
   const slotIndicator = scrub.active ? null : indicator;
 
   // History traversal can change destinations without pressing a menu link.
-  useEffect(() => router.subscribe("onResolved", () => setMenuOpen(false)), [router]);
+  useEffect(() => subscribeToNavigation(() => setMenuOpen(false)), [subscribeToNavigation]);
 
   // Size the expanded bar to its contents, leaving room above it; the list scrolls past that.
   useLayoutEffect(() => {
@@ -196,11 +212,7 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
 
   return (
     // The floating chrome: the bar grows upward into the menu, and Create stays at the bottom beside it.
-    <footer
-      className="mobile-lab-chrome group/chrome fixed right-[max(12px,env(safe-area-inset-right,0px))] bottom-[calc(12px_+_env(safe-area-inset-bottom,0px))] left-[max(12px,env(safe-area-inset-left,0px))] z-20 mx-auto flex max-w-105 items-end justify-center gap-2"
-      data-create-open={createOpen}
-      onClickCapture={closeFromOutside}
-    >
+    <LayoutFooter data-create-open={actionOpen} onClickCapture={closeFromOutside}>
       {menuOpen ? (
         // Presses outside the expanded bar dismiss it without reaching the page.
         <div
@@ -217,9 +229,9 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
         initial={false}
         // Create's menu takes the chrome's place: the bar shrinks, blurs and fades as the More tabs do.
         animate={
-          reduceMotion ? { opacity: createOpen ? 0 : 1 } : createOpen ? sourceHidden : sourceShown
+          reduceMotion ? { opacity: actionOpen ? 0 : 1 } : actionOpen ? sourceHidden : sourceShown
         }
-        transition={reduceMotion ? reducedFade : createOpen ? sourceOut : sourceIn}
+        transition={reduceMotion ? reducedFade : actionOpen ? sourceOut : sourceIn}
       >
         <motion.div
           ref={barRef}
@@ -257,21 +269,26 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
               }
               transition={reduceMotion ? reducedFade : menuOpen ? sourceOut : sourceIn}
             >
-              {tabs.map(({ id, label, to, icon: Icon }) => (
-                <Link
-                  key={id}
-                  to={to}
-                  activeOptions={{ exact: true, includeSearch: false, includeHash: false }}
-                  className={slotClass}
-                  data-mobile-slot={id}
-                  data-selected={activeSlot === id}
-                  data-scrub-over={scrub.over === id}
-                >
-                  {activeSlot === id && slotIndicator}
-                  <Icon aria-hidden="true" strokeWidth={1.8} className={slotIconClass} />
-                  <span className="sr-only">{label}</span>
-                </Link>
-              ))}
+              {tabs.map((tab) => {
+                const { id, label, icon: Icon } = tab;
+                return (
+                  <Fragment key={id}>
+                    {renderLink(tab, {
+                      className: slotClass,
+                      "data-mobile-slot": id,
+                      "data-selected": activeSlot === id,
+                      "data-scrub-over": scrub.over === id,
+                      children: (
+                        <>
+                          {activeSlot === id && slotIndicator}
+                          <Icon aria-hidden="true" strokeWidth={1.8} className={slotIconClass} />
+                          <span className="sr-only">{label}</span>
+                        </>
+                      ),
+                    })}
+                  </Fragment>
+                );
+              })}
               <MoreButton
                 ref={moreRef}
                 current={activeSlot === "more" ? destination : undefined}
@@ -312,17 +329,22 @@ export function BottomNavigation({ destination }: BottomNavigationProps) {
             }}
             onBlur={closeWhenFocusLeaves}
           >
-            <DestinationMenu
+            <OverflowMenu
+              destinations={destinations}
+              appName={appName}
+              renderLink={renderLink}
               headerRef={headerRef}
               listRef={listRef}
               onNavigate={() => setMenuOpen(false)}
-              onOpenSheet={openSheet}
+              onOpenSheet={Editor ? openSheet : undefined}
             />
           </motion.div>
         </motion.div>
       </motion.div>
-      <CreateMenu open={createOpen} onOpenChange={setCreateOpen} />
-      <CustomizeSheet open={sheet === "customize"} onOpenChange={closeSheet} finalFocus={moreRef} />
-    </footer>
+      {renderAction?.({ open: actionOpen, onOpenChange: setActionOpen })}
+      {Editor && (
+        <Editor open={sheet === "customize"} onOpenChange={closeSheet} finalFocus={moreRef} />
+      )}
+    </LayoutFooter>
   );
 }

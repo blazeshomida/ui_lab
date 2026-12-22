@@ -231,6 +231,65 @@ def verify_settings(page: Page) -> None:
     print("Settings: Display switches the page and theme-color to dark; Customize tabs opens and returns", flush=True)
 
 
+def verify_navigation_composition(page: Page) -> None:
+    page.goto(BASE + ROUTE + "/")
+    # Scrub from Inbox to Today without clicking a route link.
+    expect(tab(page, "Inbox")).to_be_visible()
+    inbox = tab(page, "Inbox").bounding_box()
+    today = tab(page, "Today").bounding_box()
+    assert inbox and today
+    start = {"x": inbox["x"] + inbox["width"] / 2, "y": inbox["y"] + inbox["height"] / 2}
+    end = {"x": today["x"] + today["width"] / 2, "y": today["y"] + today["height"] / 2}
+    touch = page.context.new_cdp_session(page)
+    touch.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [start]})
+    for step in range(1, 9):
+        point = {"x": start["x"] + (end["x"] - start["x"]) * step / 8, "y": start["y"]}
+        touch.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [point]})
+    expect(page.locator(".mobile-lab-track")).to_have_attribute("data-scrubbing", "true")
+    touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    touch.detach()
+    page.wait_for_url(BASE + ROUTE + "/today", timeout=5000)
+    expect(page.locator('[data-mobile-slot="today"]')).to_have_attribute("data-selected", "true")
+
+    more = page.get_by_role("button", name="More")
+    more.click()
+    menu = page.get_by_role("navigation", name="All destinations")
+    expect(menu.get_by_role("link", name="Today")).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(more).to_be_focused()
+    expect(more).to_have_attribute("aria-expanded", "false")
+    expect(page.locator(".mobile-lab-expanded")).to_have_css("visibility", "hidden")
+
+    # More's editor commits to the same session preferences used by Settings.
+    more.click()
+    page.get_by_role("button", name="Customize tabs").click()
+    dialog = page.get_by_role("dialog", name="Customize")
+    expect(dialog).to_be_visible()
+    search_grip = dialog.get_by_role("button", name="Reorder Search", exact=False)
+    search_grip.focus()
+    search_grip.press("ArrowUp")
+    expect(dialog.locator('[data-customize-row="search"]')).to_have_attribute("data-in-bar", "true")
+    expect(search_grip).to_be_focused()
+    dialog.get_by_role("button", name="Hide Inbox").click()
+    expect(dialog.get_by_role("button", name="Show Inbox")).to_be_focused()
+    dialog.get_by_role("button", name="Hide Completed").click()
+    expect(dialog.get_by_role("button", name="Hide Today")).to_be_disabled()
+    dialog.get_by_role("button", name="Close sheet").click()
+    expect(dialog).to_have_count(0)
+    expect(more).to_be_focused()
+    more.click()
+    expect(menu.get_by_role("link")).to_have_text(["Today", "Search", "Settings"])
+    menu.get_by_role("link", name="Settings").click()
+    page.wait_for_url(BASE + ROUTE + "/settings")
+    page.get_by_role("link", name="Customize tabs").click()
+    page.wait_for_url(BASE + ROUTE + "/settings/tabs")
+    expect(page.get_by_role("button", name="Show Inbox")).to_be_visible()
+    page.get_by_role("button", name="Reset tabs").click()
+    expect(page.get_by_role("button", name="Hide Inbox")).to_be_enabled()
+    expect(page.locator('[data-customize-row="inbox"]')).to_have_attribute("data-in-bar", "true")
+    print("Navigation composition: More focus/Escape, scrub, drawer keyboard reorder, hide floor, shared Settings/reset passed", flush=True)
+
+
 def verify_home_screen_setup(page: Page) -> None:
     page.goto(BASE + ROUTE + "/")
     viewport = page.locator('meta[name="viewport"]').get_attribute("content") or ""
@@ -279,9 +338,10 @@ def main() -> None:
             verify_create_and_search,
             verify_top_actions_after_history,
             verify_settings,
+            verify_navigation_composition,
             verify_home_screen_setup,
         ):
-            page = browser.new_page(viewport={"width": 390, "height": 844}, color_scheme="light")
+            page = browser.new_page(viewport={"width": 390, "height": 844}, color_scheme="light", is_mobile=check is verify_navigation_composition, has_touch=check is verify_navigation_composition)
             page.on("pageerror", lambda error: errors.append(str(error)))
             check(page)
             page.close()

@@ -1,5 +1,7 @@
 import { cn } from "cn";
 
+import { buttonVariants } from "@/components/ui/button";
+
 /*
  * Shared class names for the experiment, all Tailwind: shadcn's parts at
  * Luma's sizes and the chrome's own surfaces. The mobile-lab-* names carry no
@@ -56,3 +58,9 @@ export const slotClass = cn(
 export const slotScrubScaleClass =
   "[transition:scale_260ms_var(--ease-corner-spring)] in-data-[scrubbing=true]:group-data-[scrub-over=true]/slot:scale-112";
 export const slotIconClass = cn("size-5.5 flex-none", slotScrubScaleClass);
+
+export const headerBackClass = cn(
+  buttonVariants({ variant: "ghost", size: "icon-lg" }),
+  "mobile-lab-back mobile-lab-glass touch-target-44 focus-outline-inset focus-visible:border-transparent focus-visible:ring-0",
+  glassClass,
+);

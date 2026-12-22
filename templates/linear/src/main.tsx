@@ -14,7 +14,7 @@ if (!element) {
 }
 
 // Start in the device's light or dark setting; once the app renders, Settings > Display
-// can change it (nav/MobileNavigation.tsx).
+// can change it (nav/TodoNavigation.tsx).
 document.documentElement.classList.toggle(
   "dark",
   window.matchMedia("(prefers-color-scheme: dark)").matches,

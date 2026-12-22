@@ -1,6 +1,6 @@
-import type { DestinationId } from "./destinations";
+import type { NavigationDestination } from "./destination";
 import type { ListEntry, NavigationPreferences } from "./navigation-preferences";
-import type { KeyboardEvent, PointerEvent } from "react";
+import type { KeyboardEvent, PointerEvent, RefObject } from "react";
 
 import { cn } from "cn";
 import { Eye, EyeOff, GripVertical, Info } from "lucide-react";
@@ -17,12 +17,10 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 
-import { useNavigationPreferences, usePortalContainer } from "./experiment-context";
+import { destinationById } from "./destination";
 import {
   barSize,
   canHide,
-  defaultPreferences,
-  destinationById,
   fromList,
   hiddenMarker,
   moveInList,
@@ -39,20 +37,20 @@ const listBreakClass = cn(
 
 const reorderSpring = { type: "spring", stiffness: 440, damping: 36 } as const;
 
-interface RowProps {
-  id: DestinationId;
+interface RowProps<Id extends string> {
+  destination: NavigationDestination<Id>;
   hidden: boolean;
   /** The row's place among visible destinations; hidden rows have none. */
   position: number;
   hideDisabled: boolean;
-  onToggleHidden: (id: DestinationId) => void;
-  onMove: (id: DestinationId, offset: -1 | 1) => void;
-  onDragEnd: (id: DestinationId) => void;
+  onToggleHidden: (id: Id) => void;
+  onMove: (id: Id, offset: -1 | 1) => void;
+  onDragEnd: (id: Id) => void;
   register: (key: string, element: HTMLButtonElement | null) => void;
 }
 
-function CustomizeRow({
-  id,
+function CustomizeRow<Id extends string>({
+  destination,
   hidden,
   position,
   hideDisabled,
@@ -60,8 +58,8 @@ function CustomizeRow({
   onMove,
   onDragEnd,
   register,
-}: RowProps) {
-  const { label, icon: Icon } = destinationById(id);
+}: RowProps<Id>) {
+  const { id, label, icon: Icon } = destination;
   const controls = useDragControls();
   const inBar = !hidden && position < barSize;
   const place = hidden
@@ -166,8 +164,16 @@ const sectionHints = {
 } as const;
 
 /** A small info button on a section label; tapping it shows the section's hint. */
-function SectionInfo({ section, label }: { section: keyof typeof sectionHints; label: string }) {
-  const container = usePortalContainer();
+type Container = RefObject<HTMLDivElement | null>;
+function SectionInfo({
+  section,
+  label,
+  container,
+}: {
+  section: keyof typeof sectionHints;
+  label: string;
+  container: Container;
+}) {
   return (
     <Popover>
       <PopoverTrigger
@@ -201,11 +207,11 @@ function SectionInfo({ section, label }: { section: keyof typeof sectionHints; l
   );
 }
 
-function MoreLabel() {
+function MoreLabel({ container }: { container: Container }) {
   return (
     <motion.li layout="position" className={listBreakClass} data-list-break="more">
       <span>More</span>
-      <SectionInfo section="more" label="More" />
+      <SectionInfo container={container} section="more" label="More" />
     </motion.li>
   );
 }
@@ -235,7 +241,7 @@ function EmptySection({ section, title, hint }: { section: string; title: string
  * The Hidden label is a reorder item that cannot be picked up: rows dragged
  * past it swap sides, which hides or shows them in one gesture.
  */
-function HiddenLabel() {
+function HiddenLabel({ container }: { container: Container }) {
   return (
     <Reorder.Item
       value={hiddenMarker}
@@ -245,13 +251,12 @@ function HiddenLabel() {
       data-list-break="hidden"
     >
       <span>Hidden</span>
-      <SectionInfo section="hidden" label="Hidden" />
+      <SectionInfo container={container} section="hidden" label="Hidden" />
     </Reorder.Item>
   );
 }
 
-function describeMove(next: NavigationPreferences, id: DestinationId) {
-  const label = destinationById(id).label;
+function describeMove<Id extends string>(next: NavigationPreferences<Id>, id: Id, label: string) {
   if (next.hidden.includes(id)) return `${label} hidden`;
   const position = next.visible.indexOf(id) + 1;
   const place = position <= barSize ? "in the tab bar" : "in More";
@@ -265,11 +270,23 @@ function describeMove(next: NavigationPreferences, id: DestinationId) {
  * dragging a row across the More label changes the bar, and dragging it
  * across the Hidden label hides or shows it.
  */
-export function DestinationOrderList() {
-  const [preferences, updatePreferences] = useNavigationPreferences();
+interface NavigationEditorProps<Id extends string> {
+  destinations: readonly NavigationDestination<Id>[];
+  preferences: NavigationPreferences<Id>;
+  onChange: (preferences: NavigationPreferences<Id>) => void;
+  onReset: () => void;
+  container: Container;
+}
+export function NavigationEditor<Id extends string>({
+  destinations,
+  preferences,
+  onChange,
+  onReset,
+  container,
+}: NavigationEditorProps<Id>) {
   // During a pointer drag the list reorders locally; the shared order commits
   // on release so the bar does not reshuffle under the finger.
-  const [draft, setDraft] = useState<readonly ListEntry[] | null>(null);
+  const [draft, setDraft] = useState<readonly ListEntry<Id>[] | null>(null);
   const [announcement, setAnnouncement] = useState("");
   // Set when a move would leave fewer than three visible, until the next change.
   const [floorBlocked, setFloorBlocked] = useState(false);
@@ -298,19 +315,21 @@ export function DestinationOrderList() {
     setAnnouncement(`The tab bar always shows ${barSize}, so keep at least ${barSize} visible`);
   }
 
-  function apply(next: NavigationPreferences) {
+  function apply(next: NavigationPreferences<Id>) {
     setFloorBlocked(false);
-    updatePreferences(() => next);
+    onChange(next);
   }
 
-  function toggleHide(id: DestinationId) {
+  function toggleHide(id: Id) {
     const nowHidden = !preferences.hidden.includes(id);
     apply(toggleHidden(preferences, id));
     pendingFocus.current = nowHidden ? `show-${id}` : `hide-${id}`;
-    setAnnouncement(`${destinationById(id).label} ${nowHidden ? "hidden" : "shown in More"}`);
+    setAnnouncement(
+      `${destinationById(destinations, id).label} ${nowHidden ? "hidden" : "shown in More"}`,
+    );
   }
 
-  function move(id: DestinationId, offset: -1 | 1) {
+  function move(id: Id, offset: -1 | 1) {
     const next = moveInList(preferences, id, offset);
     pendingFocus.current = `grip-${id}`;
     if (next === preferences) {
@@ -319,10 +338,10 @@ export function DestinationOrderList() {
       return;
     }
     apply(next);
-    setAnnouncement(describeMove(next, id));
+    setAnnouncement(describeMove(next, id, destinationById(destinations, id).label));
   }
 
-  function commitDrag(id: DestinationId) {
+  function commitDrag(id: Id) {
     if (!draft) return;
     const next = fromList(preferences, draft);
     setDraft(null);
@@ -332,7 +351,7 @@ export function DestinationOrderList() {
     }
     if (next === preferences) return;
     apply(next);
-    setAnnouncement(describeMove(next, id));
+    setAnnouncement(describeMove(next, id, destinationById(destinations, id).label));
   }
 
   return (
@@ -349,7 +368,7 @@ export function DestinationOrderList() {
         >
           Pinned
         </h2>
-        <SectionInfo section="pinned" label="Pinned" />
+        <SectionInfo container={container} section="pinned" label="Pinned" />
       </div>
       <ItemGroup
         render={<Reorder.Group axis="y" values={[...list]} onReorder={setDraft} />}
@@ -373,7 +392,7 @@ export function DestinationOrderList() {
                     hint="Drag a hidden row here to show it in More."
                   />
                 ) : null}
-                <HiddenLabel />
+                <HiddenLabel container={container} />
                 {preferences.hidden.length === 0 ? (
                   <EmptySection
                     section="hidden"
@@ -388,7 +407,7 @@ export function DestinationOrderList() {
           return (
             <Fragment key={entry}>
               <CustomizeRow
-                id={entry}
+                destination={destinationById(destinations, entry)}
                 hidden={hidden}
                 position={index}
                 hideDisabled={!hideAllowed}
@@ -397,7 +416,7 @@ export function DestinationOrderList() {
                 onDragEnd={commitDrag}
                 register={register}
               />
-              {index === barSize - 1 && !hidden ? <MoreLabel /> : null}
+              {index === barSize - 1 && !hidden ? <MoreLabel container={container} /> : null}
             </Fragment>
           );
         })}
@@ -409,7 +428,8 @@ export function DestinationOrderList() {
         className="mobile-lab-reset mt-4 w-full"
         onClick={() => {
           setDraft(null);
-          apply(defaultPreferences);
+          setFloorBlocked(false);
+          onReset();
           setAnnouncement("Tabs reset");
         }}
       >

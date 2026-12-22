@@ -7,10 +7,7 @@ import { useRef } from "react";
 
 import { Button } from "@/components/ui/button";
 
-import { customizeDescription, DestinationOrderList } from "./CustomizeTabs";
-import { usePortalContainer } from "./experiment-context";
-
-interface SheetControl {
+export interface SheetControl {
   open?: boolean | undefined;
   onOpenChange?: ((open: boolean) => void) | undefined;
   /** Where focus returns when a sheet opened from elsewhere closes. */
@@ -18,6 +15,7 @@ interface SheetControl {
 }
 
 interface NavigationSheetProps extends SheetControl {
+  container: RefObject<HTMLDivElement | null>;
   trigger?: ReactElement | undefined;
   variant: "full" | "partial";
   /** Heights the sheet can rest at, as Base UI snap points; the last is where it opens. */
@@ -27,7 +25,8 @@ interface NavigationSheetProps extends SheetControl {
   children: ReactNode;
 }
 
-function NavigationSheet({
+export function NavigationSheet({
+  container,
   trigger,
   open,
   onOpenChange,
@@ -39,7 +38,6 @@ function NavigationSheet({
   children,
 }: NavigationSheetProps) {
   const popupRef = useRef<HTMLDivElement>(null);
-  const container = usePortalContainer();
   const openPoint = snapPoints?.at(-1) ?? null;
 
   return (
@@ -134,21 +132,3 @@ const sheetClass = cn(
   "data-ending-style:duration-[calc(var(--drawer-swipe-strength,1)_*_220ms)] data-ending-style:ease-[cubic-bezier(0.4,0,1,1)]",
   "data-[mobile-sheet=full]:data-ending-style:duration-[calc(var(--drawer-swipe-strength,1)_*_280ms)] motion-reduce:duration-0!",
 );
-
-const customizeSnapPoints: Drawer.Root.SnapPoint[] = [0.55, 1];
-
-export function CustomizeSheet(control: SheetControl) {
-  return (
-    <NavigationSheet
-      {...control}
-      variant="full"
-      // Like an iOS sheet with medium and large detents: it opens full height and
-      // can rest at about half before a further drag dismisses it.
-      snapPoints={customizeSnapPoints}
-      title="Customize"
-      description={customizeDescription}
-    >
-      <DestinationOrderList />
-    </NavigationSheet>
-  );
-}

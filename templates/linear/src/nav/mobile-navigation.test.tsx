@@ -4,26 +4,25 @@ import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/rea
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 
+import { barDestinations, slotFor } from "@/components/navigation/destination";
 import { router } from "@/router";
 
 import { routerBasepath } from "../app-path";
 import { TasksProvider } from "../TasksProvider";
 import { destinationForRoute, destinations, nestedPageForRoute } from "./destinations";
 import {
-  barDestinations,
   canHide,
   defaultPreferences,
   menuDestinations,
   fromList,
   hiddenMarker,
   moveInList,
-  slotFor,
   toggleHidden,
 } from "./navigation-preferences";
 
-const primaryDestinations = barDestinations(defaultPreferences);
+const primaryDestinations = barDestinations(menuDestinations(defaultPreferences));
 const slotForDestination = (destination: Parameters<typeof slotFor>[0]) =>
-  slotFor(destination, defaultPreferences);
+  slotFor(destination, menuDestinations(defaultPreferences));
 const ids = (items: readonly { id: string }[]) => items.map(({ id }) => id);
 
 function memoryRouter(path: string) {
@@ -117,13 +116,21 @@ describe("the template's navigation", () => {
 
   it("fills the bar with the top three visible destinations", () => {
     let preferences = moveInList(defaultPreferences, "completed", -1);
-    expect(ids(barDestinations(preferences))).toEqual(["inbox", "completed", "today"]);
+    expect(ids(barDestinations(menuDestinations(preferences)))).toEqual([
+      "inbox",
+      "completed",
+      "today",
+    ]);
     expect(ids(menuDestinations(preferences))).toHaveLength(5);
     // Moving a fourth destination up pushes the third out of the bar into More.
     preferences = moveInList(preferences, "search", -1);
-    expect(ids(barDestinations(preferences))).toEqual(["inbox", "completed", "search"]);
+    expect(ids(barDestinations(menuDestinations(preferences)))).toEqual([
+      "inbox",
+      "completed",
+      "search",
+    ]);
     const today = destinations.find(({ id }) => id === "today");
-    expect(slotFor(today, preferences)).toBe("more");
+    expect(slotFor(today, menuDestinations(preferences))).toBe("more");
     expect(ids(menuDestinations(preferences)).slice(0, 4)).toEqual([
       "inbox",
       "completed",
@@ -136,11 +143,15 @@ describe("the template's navigation", () => {
     let preferences = toggleHidden(defaultPreferences, "today");
     expect(preferences.hidden).toEqual(["today"]);
     // The next visible destination moves up into the bar.
-    expect(ids(barDestinations(preferences))).toEqual(["inbox", "completed", "search"]);
+    expect(ids(barDestinations(menuDestinations(preferences)))).toEqual([
+      "inbox",
+      "completed",
+      "search",
+    ]);
     expect(ids(menuDestinations(preferences))).not.toContain("today");
     // A hidden destination reached by link or history still selects More.
     const today = destinations.find(({ id }) => id === "today");
-    expect(slotFor(today, preferences)).toBe("more");
+    expect(slotFor(today, menuDestinations(preferences))).toBe("more");
     // Showing returns it to the end of the visible list.
     preferences = toggleHidden(preferences, "today");
     expect(preferences.visible.at(-1)).toBe("today");
@@ -155,7 +166,7 @@ describe("the template's navigation", () => {
     expect(preferences.visible).toEqual(["inbox", "search", "settings"]);
     expect(canHide(preferences)).toBe(false);
     expect(toggleHidden(preferences, "search")).toBe(preferences);
-    expect(ids(barDestinations(preferences))).toHaveLength(3);
+    expect(ids(barDestinations(menuDestinations(preferences)))).toHaveLength(3);
     const reversed = preferences.visible.toReversed();
     const list: ListEntry[] = [...reversed, hiddenMarker, ...preferences.hidden];
     expect(fromList(preferences, list).visible).toEqual(reversed);

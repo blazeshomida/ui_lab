@@ -6,6 +6,7 @@ import { cn } from "cn";
 import { ArrowUpRight, ChevronRight, ChevronsUpDown, Ellipsis } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
+import { floatingClass, sectionLabelClass } from "@/components/navigation/styles";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -21,7 +22,7 @@ import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item";
 
-import { DestinationOrderList } from "./nav/CustomizeTabs";
+import { CustomizeTabs } from "./nav/CustomizeNavigation";
 import {
   appearanceLabels,
   isAppearance,
@@ -30,7 +31,6 @@ import {
   usePortalContainer,
   useTakeNewTaskRequest,
 } from "./nav/experiment-context";
-import { floatingClass, sectionLabelClass } from "./nav/styles";
 import { listLabel, lists, searchTasks, tasksInList } from "./tasks";
 import { newTaskAction, useTasks } from "./use-tasks";
 
@@ -363,7 +363,7 @@ export function SettingsPage() {
 export function CustomizeTabsPage() {
   return (
     <section className={pageClass}>
-      <DestinationOrderList />
+      <CustomizeTabs />
     </section>
   );
 }

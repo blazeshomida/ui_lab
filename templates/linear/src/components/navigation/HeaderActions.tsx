@@ -1,20 +1,15 @@
-import type { DestinationId } from "./destinations";
 import type { LucideIcon } from "lucide-react";
 import type { RefObject } from "react";
 
 import { Menu } from "@base-ui/react/menu";
 import { Toolbar } from "@base-ui/react/toolbar";
 import { cn } from "cn";
-import { Ellipsis } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 
-import { tasksInList } from "../tasks";
-import { useTasks } from "../use-tasks";
-import { useHideCompleted, usePortalContainer } from "./experiment-context";
 import { reducedFade, sourceHidden, sourceIn, sourceOut, sourceShown } from "./menu-motion";
 import { MorphMenuPopup } from "./MorphMenuPopup";
 import { glassClass } from "./styles";
@@ -25,67 +20,22 @@ interface TopActionItem {
   onSelect: () => void;
 }
 
-interface TopAction {
+export interface TopAction {
   label: string;
   icon: LucideIcon;
   items: readonly TopActionItem[];
 }
 
-/**
- * Top actions belong to a page: the lists and Completed get a menu that acts
- * on their tasks. Search and Settings show none.
- */
-function usePageActions(id: DestinationId): readonly TopAction[] | undefined {
-  const { tasks, dispatch } = useTasks();
-  const [hideCompleted, setHideCompleted] = useHideCompleted();
-  if (id === "inbox" || id === "today") {
-    const done = tasksInList(tasks, id).some((task) => task.done);
-    return [
-      {
-        label: "List actions",
-        icon: Ellipsis,
-        items: [
-          {
-            label: hideCompleted ? "Show completed" : "Hide completed",
-            onSelect: () => setHideCompleted(!hideCompleted),
-          },
-          {
-            label: "Clear completed",
-            disabled: !done,
-            onSelect: () => dispatch({ type: "clearCompleted", list: id }),
-          },
-        ],
-      },
-    ];
-  }
-  if (id === "completed") {
-    return [
-      {
-        label: "Completed actions",
-        icon: Ellipsis,
-        items: [
-          {
-            label: "Clear all completed",
-            disabled: !tasks.some((task) => task.done),
-            onSelect: () => dispatch({ type: "clearCompleted" }),
-          },
-        ],
-      },
-    ];
-  }
-  return undefined;
-}
-
 interface TopActionMenuProps {
   action: TopAction;
+  container: RefObject<HTMLDivElement | null>;
   /** The capsule: the menu grows out of the whole group, as More grows out of the bar. */
   group: RefObject<HTMLDivElement | null>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-function TopActionMenu({ action, group, open, onOpenChange }: TopActionMenuProps) {
-  const container = usePortalContainer();
+function TopActionMenu({ action, group, open, onOpenChange, container }: TopActionMenuProps) {
   const Icon = action.icon;
   return (
     <Menu.Root open={open} onOpenChange={(next) => onOpenChange(next)}>
@@ -136,8 +86,15 @@ function TopActionMenu({ action, group, open, onOpenChange }: TopActionMenuProps
 }
 
 /** A page's top actions share one glass capsule, smaller than the bottom bar, like iOS toolbars. */
-export function TopActions({ id, label }: { id: DestinationId; label: string }) {
-  const actions = usePageActions(id);
+export function HeaderActions({
+  actions,
+  label,
+  container,
+}: {
+  actions: readonly TopAction[] | undefined;
+  label: string;
+  container: RefObject<HTMLDivElement | null>;
+}) {
   const groupRef = useRef<HTMLDivElement>(null);
   const [openAction, setOpenAction] = useState<string | null>(null);
   const reduceMotion = useReducedMotion();
@@ -174,6 +131,7 @@ export function TopActions({ id, label }: { id: DestinationId; label: string }) 
           <TopActionMenu
             key={action.label}
             action={action}
+            container={container}
             group={groupRef}
             open={openAction === action.label}
             onOpenChange={(open) =>
