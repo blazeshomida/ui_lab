@@ -12,7 +12,7 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { lists } from "../tasks";
 import { usePortalContainer, useRequestNewTask } from "./experiment-context";
 import { MorphMenuPopup } from "./MorphMenuPopup";
-import { glassClass, glassFocusClass } from "./styles";
+import { glassClass } from "./styles";
 
 /** One New task row per list: each opens its list with the field for a new task focused. */
 const listIcons = { inbox: Inbox, today: CalendarDays } as const satisfies Record<ListId, unknown>;
@@ -46,7 +46,7 @@ export function CreateMenu({ open, onOpenChange }: CreateMenuProps) {
             className={cn(
               "mobile-lab-create mobile-lab-glass size-15 rounded-full text-foreground [&_svg:not([class*='size-'])]:size-5.5",
               glassClass,
-              glassFocusClass,
+              "focus-outline-inset focus-visible:border-transparent focus-visible:ring-0",
               "transition-opacity duration-160 ease-[ease] hover:bg-popover/70 motion-reduce:duration-0 dark:hover:bg-popover/70",
               "group-data-[create-open=true]/chrome:pointer-events-none group-data-[create-open=true]/chrome:opacity-0",
             )}

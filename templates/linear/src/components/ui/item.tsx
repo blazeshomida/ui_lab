@@ -6,17 +6,18 @@ import * as React from "react";
 
 import { Separator } from "@/components/ui/separator";
 
-function ItemGroup({ className, ...props }: React.ComponentProps<"ul">) {
-  return (
-    <ul
-      data-slot="item-group"
-      className={cn(
-        "group/item-group flex w-full flex-col gap-4 has-data-[size=sm]:gap-2.5 has-data-[size=xs]:gap-2",
-        className,
-      )}
-      {...props}
-    />
-  );
+function ItemGroup({ className, render, ...props }: useRender.ComponentProps<"ul">) {
+  return useRender({
+    defaultTagName: "ul",
+    render,
+    state: { slot: "item-group" },
+    props: mergeProps<"ul">(
+      {
+        className: cn("group/item-group flex w-full flex-col rounded-3xl bg-muted p-1", className),
+      },
+      props,
+    ),
+  });
 }
 
 function ItemSeparator({ className, ...props }: React.ComponentProps<typeof Separator>) {
@@ -31,7 +32,7 @@ function ItemSeparator({ className, ...props }: React.ComponentProps<typeof Sepa
 }
 
 const itemVariants = cva(
-  "group/item flex w-full flex-wrap items-center rounded-2xl border text-sm transition-colors duration-100 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 [a]:transition-colors [a]:hover:bg-muted",
+  "group/item relative flex w-full flex-nowrap items-center rounded-2xl border text-left text-sm transition-colors duration-100 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-default [&:is(a,button)]:cursor-pointer [&:is(a,button)]:not-disabled:hover:bg-foreground/5 [[data-slot=item]+&]:before:pointer-events-none [[data-slot=item]+&]:before:absolute [[data-slot=item]+&]:before:inset-x-(--separator-inset,16px) [[data-slot=item]+&]:before:top-0 [[data-slot=item]+&]:before:h-px [[data-slot=item]+&]:before:bg-border",
   {
     variants: {
       variant: {
@@ -113,7 +114,7 @@ function ItemContent({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="item-content"
       className={cn(
-        "flex flex-1 flex-col gap-1 group-data-[size=xs]/item:gap-0.5 [&+[data-slot=item-content]]:flex-none",
+        "flex min-w-0 flex-1 flex-col gap-1 group-data-[size=xs]/item:gap-0.5 [&+[data-slot=item-content]]:flex-none",
         className,
       )}
       {...props}
@@ -121,14 +122,11 @@ function ItemContent({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function ItemTitle({ className, ...props }: React.ComponentProps<"div">) {
+function ItemTitle({ className, ...props }: React.ComponentProps<"span">) {
   return (
-    <div
+    <span
       data-slot="item-title"
-      className={cn(
-        "line-clamp-1 flex w-fit items-center gap-2 text-sm leading-snug font-medium underline-offset-4",
-        className,
-      )}
+      className={cn("min-w-0 flex-1 truncate text-sm font-medium underline-offset-4", className)}
       {...props}
     />
   );
@@ -174,7 +172,6 @@ function ItemFooter({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 export {
-  itemVariants,
   Item,
   ItemMedia,
   ItemContent,

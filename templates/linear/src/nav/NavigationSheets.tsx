@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 
 import { customizeDescription, DestinationOrderList } from "./CustomizeTabs";
 import { usePortalContainer } from "./experiment-context";
-import { tapClass } from "./styles";
 
 interface SheetControl {
   open?: boolean | undefined;
@@ -77,7 +76,7 @@ function NavigationSheet({
                   <Button
                     variant="secondary"
                     size="icon-lg"
-                    className={cn("mobile-lab-icon-button", tapClass)}
+                    className="mobile-lab-icon-button touch-target-44"
                   />
                 }
                 aria-label="Close sheet"

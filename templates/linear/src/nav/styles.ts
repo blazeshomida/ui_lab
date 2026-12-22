@@ -1,9 +1,4 @@
-import type { ClassValue } from "cn";
-
 import { cn } from "cn";
-
-import { buttonVariants } from "@/components/ui/button";
-import { itemVariants } from "@/components/ui/item";
 
 /*
  * Shared class names for the experiment, all Tailwind: shadcn's parts at
@@ -20,79 +15,11 @@ import { itemVariants } from "@/components/ui/item";
 export const glassClass =
   "border border-border bg-popover/70 backdrop-blur-2xl backdrop-saturate-150 shadow-[0_8px_24px_rgb(0_0_0/12%)]";
 
-/** The 2px focus outline for controls on the glass, where Luma's 30% ring is too faint. */
-export const glassFocusClass =
-  "focus-visible:border-transparent focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring";
-
-/** Controls drawn smaller than 44px keep a 44px touch target with an invisible layer. */
-export const tapClass =
-  "relative after:absolute after:top-1/2 after:left-1/2 after:size-[max(100%,44px)] after:-translate-1/2";
-
-/** Hover and open fills match the translucent menu's highlight (foreground at 10%). */
-const highlight =
-  "hover:bg-foreground/10 dark:hover:bg-foreground/10 aria-expanded:bg-foreground/10 data-popup-open:bg-foreground/10";
-
-/**
- * Button's transition-all also animates the visibility a button inherits, so
- * one inside the More panel stays hidden, and skipped by Tab, until the first
- * animation frame after the panel shows. These are the properties it needs.
- */
-const transition =
-  "transition-[color,background-color,border-color,outline-color,box-shadow,translate]";
-
-/**
- * A ghost button at a Luma size. `glass` buttons sit on the translucent
- * chrome and take the 2px focus outline; the rest use Luma's ring.
- */
-export function ghostButtonClass(
-  size: "icon-sm" | "icon" | "icon-lg" | "default" | "lg",
-  { glass = false }: { glass?: boolean } = {},
-  ...extra: ClassValue[]
-) {
-  return cn(
-    buttonVariants({ variant: "ghost", size }),
-    tapClass,
-    transition,
-    highlight,
-    glass && glassFocusClass,
-    ...extra,
-  );
-}
-
-/** One muted surface for a list of rows; each row draws the hairline above it (rowClass). */
-export const groupClass = "mobile-lab-group flex flex-col rounded-3xl bg-muted p-1";
-
-/** A grouped row on shadcn's Item at Luma's size. */
-export function rowClass(
-  size: "default" | "xs" = "default",
-  { interactive = false }: { interactive?: boolean } = {},
-  ...extra: ClassValue[]
-) {
-  return cn(
-    itemVariants({ size }),
-    "mobile-lab-row relative flex-nowrap text-left",
-    // An inset hairline above every row but the first, not a border on each row's rounded top.
-    "[&+&]:before:pointer-events-none [&+&]:before:absolute [&+&]:before:inset-x-(--separator-inset,16px) [&+&]:before:top-0 [&+&]:before:h-px [&+&]:before:bg-border",
-    interactive && "cursor-pointer not-disabled:hover:bg-foreground/5 disabled:cursor-default",
-    ...extra,
-  );
-}
-
-export const rowLabelClass = "min-w-0 flex-1 truncate font-medium";
-export const rowValueClass =
-  "mobile-lab-row-value inline-flex flex-none items-center gap-2 text-muted-foreground";
-export const rowIconClass = "size-4 flex-none";
-export const rowMutedIconClass = "size-4 flex-none text-muted-foreground";
-
 /** A menu row with Luma's sizes and corners that nest inside a 22px menu with 6px padding. */
 export const menuItemClass = cn(
   "flex cursor-default items-center gap-2.5 rounded-[calc(var(--radius-3xl)-(--spacing(1.5)))] px-3 py-2 text-sm font-medium outline-hidden select-none",
   "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 );
-
-/** Keyboard focus on a menu row: a 2px outline inside the row. */
-export const menuLinkFocusClass =
-  "mobile-lab-menu-link focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring";
 
 /** The menu surfaces the experiment draws itself: Luma's menu padding and the translucent highlight. */
 export const menuContentClass =

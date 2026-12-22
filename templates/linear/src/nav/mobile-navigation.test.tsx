@@ -95,6 +95,26 @@ describe("the template's navigation", () => {
     },
   );
 
+  it("renders the display setting as one menu button and navigation as links", async () => {
+    const { html } = await render("/settings");
+    expect(html).toMatch(
+      /<button(?=[^>]*aria-label="Display: System")(?=[^>]*aria-haspopup="menu")[^>]*>/,
+    );
+    expect(html).toMatch(/<a(?=[^>]*href="[^"]*\/settings\/tabs")(?=[^>]*data-slot="item")[^>]*>/);
+    expect(html).toMatch(/<a(?=[^>]*href="\/")(?=[^>]*data-slot="item")[^>]*>/);
+  });
+
+  it("preserves list semantics and accessible controls in Customize tabs", async () => {
+    const { html } = await render("/settings/tabs");
+    expect(html).toMatch(/<ul[^>]*data-slot="item-group"[^>]*>/);
+    expect(html.match(/<li(?=[^>]*data-customize-row=)[^>]*>/g)).toHaveLength(5);
+    expect(html).toContain(
+      'aria-label="Reorder Inbox, position 1, in the tab bar. Use arrow keys."',
+    );
+    expect(html).toContain('aria-label="Hide Inbox"');
+    expect(html).toContain('data-slot="empty"');
+  });
+
   it("fills the bar with the top three visible destinations", () => {
     let preferences = moveInList(defaultPreferences, "completed", -1);
     expect(ids(barDestinations(preferences))).toEqual(["inbox", "completed", "today"]);

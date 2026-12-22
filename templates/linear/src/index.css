@@ -136,3 +136,13 @@
 .dark {
   color-scheme: dark;
 }
+
+/* A visually compact control can opt into a larger touch target. */
+@utility touch-target-44 {
+  @apply relative after:absolute after:top-1/2 after:left-1/2 after:size-[max(100%,44px)] after:-translate-1/2;
+}
+
+/* Focus stays visible inside clipped menu rows and translucent chrome. */
+@utility focus-outline-inset {
+  @apply focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid;
+}
