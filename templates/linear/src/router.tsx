@@ -1,11 +1,11 @@
 import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
 
 import { routerBasepath } from "./app-path";
-import { MobileNavigation } from "./nav/MobileNavigation";
+import { TodoNavigation } from "./nav/TodoNavigation";
 import { CompletedPage, CustomizeTabsPage, ListPage, SearchPage, SettingsPage } from "./pages";
 
 // The lab's mobile navigation is the app frame: each destination is a route under it.
-const rootRoute = createRootRoute({ component: MobileNavigation });
+const rootRoute = createRootRoute({ component: TodoNavigation });
 
 const inboxRoute = createRoute({
   getParentRoute: () => rootRoute,

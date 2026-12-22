@@ -30,8 +30,6 @@ export const destinations = [
 export type MobileDestination = (typeof destinations)[number];
 export type DestinationId = MobileDestination["id"];
 
-export type ActiveSlot = DestinationId | "more";
-
 /** Pushed pages that belong to a destination, keeping its slot selected. */
 const nestedPages = {
   "/settings/tabs": { parent: "settings", title: "Customize tabs" },

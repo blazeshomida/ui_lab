@@ -6,13 +6,13 @@ import { cn } from "cn";
 import { CalendarDays, Inbox, Plus } from "lucide-react";
 import { useRef } from "react";
 
+import { MorphMenuPopup } from "@/components/navigation/MorphMenuPopup";
+import { glassClass } from "@/components/navigation/styles";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 
 import { lists } from "../tasks";
 import { usePortalContainer, useRequestNewTask } from "./experiment-context";
-import { MorphMenuPopup } from "./MorphMenuPopup";
-import { glassClass } from "./styles";
 
 /** One New task row per list: each opens its list with the field for a new task focused. */
 const listIcons = { inbox: Inbox, today: CalendarDays } as const satisfies Record<ListId, unknown>;
@@ -28,7 +28,7 @@ interface CreateMenuProps {
  * button itself grows into the menu with the More menu's motion while the bar
  * shrinks and blurs away.
  */
-export function CreateMenu({ open, onOpenChange }: CreateMenuProps) {
+export function CreateTaskMenu({ open, onOpenChange }: CreateMenuProps) {
   const container = usePortalContainer();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const navigate = useNavigate();
