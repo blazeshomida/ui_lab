@@ -6,7 +6,7 @@ import { cn } from "cn";
 import { ArrowUpRight, ChevronRight, ChevronsUpDown, Ellipsis } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { floatingClass, sectionLabelClass } from "@/components/navigation/styles";
+import { sectionLabelClass } from "@/components/navigation/styles";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -251,7 +251,7 @@ function TaskRow({ task, reorder, showList = false }: TaskRowProps) {
             side="bottom"
             align="end"
             sideOffset={4}
-            className={cn("mobile-lab-menu w-auto min-w-44", floatingClass)}
+            className="mobile-lab-menu w-auto min-w-44 border border-border"
           >
             <DropdownMenuItem onClick={() => setDraft(task.title)}>Rename</DropdownMenuItem>
             {reorder ? (
@@ -313,7 +313,7 @@ function DisplayRow() {
         side="bottom"
         align="end"
         sideOffset={6}
-        className={cn("mobile-lab-menu w-auto", floatingClass)}
+        className="mobile-lab-menu w-auto border border-border"
       >
         <DropdownMenuRadioGroup
           value={appearance}
