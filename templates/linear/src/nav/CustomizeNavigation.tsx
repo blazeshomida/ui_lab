@@ -4,8 +4,8 @@ import { NavigationEditor, customizeDescription } from "@/components/navigation/
 import type { SheetControl } from "@/components/navigation/NavigationSheet";
 import { NavigationSheet } from "@/components/navigation/NavigationSheet";
 
+import { useNavigationPreferences, usePortalContainer } from "./app-context";
 import { destinations } from "./destinations";
-import { useNavigationPreferences, usePortalContainer } from "./experiment-context";
 import { defaultPreferences } from "./navigation-preferences";
 
 export function CustomizeTabs() {

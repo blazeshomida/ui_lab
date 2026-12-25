@@ -16,12 +16,12 @@ export function isAppearance(value: unknown): value is Appearance {
   return value === "light" || value === "dark" || value === "system";
 }
 
-interface ExperimentContextValue {
+interface AppContextValue {
   appearance: Appearance;
   setAppearance: (appearance: Appearance) => void;
   /**
-   * Portaled Popover and Dialog surfaces render inside the experiment's theme
-   * root, so the experiment-local appearance reaches them.
+   * Portaled Popover and Dialog surfaces render inside the app's theme
+   * root, so the app's session appearance reaches them.
    */
   portalContainer: RefObject<HTMLDivElement | null>;
   preferences: NavigationPreferences;
@@ -44,37 +44,37 @@ export interface NewTaskRequest {
   id: number;
 }
 
-export const ExperimentContext = createContext<ExperimentContextValue | null>(null);
+export const AppContext = createContext<AppContextValue | null>(null);
 
-function useExperiment() {
-  const value = use(ExperimentContext);
+function useAppContext() {
+  const value = use(AppContext);
   if (!value) throw new Error("The template's pages need the navigation layout.");
   return value;
 }
 
 export function usePortalContainer() {
-  return useExperiment().portalContainer;
+  return useAppContext().portalContainer;
 }
 
 export function useAppearance() {
-  const { appearance, setAppearance } = useExperiment();
+  const { appearance, setAppearance } = useAppContext();
   return [appearance, setAppearance] as const;
 }
 
 export function useNavigationPreferences() {
-  const { preferences, updatePreferences } = useExperiment();
+  const { preferences, updatePreferences } = useAppContext();
   return [preferences, updatePreferences] as const;
 }
 
 export function useHideCompleted() {
-  const { hideCompleted, setHideCompleted } = useExperiment();
+  const { hideCompleted, setHideCompleted } = useAppContext();
   return [hideCompleted, setHideCompleted] as const;
 }
 
 export function useRequestNewTask() {
-  return useExperiment().requestNewTask;
+  return useAppContext().requestNewTask;
 }
 
 export function useTakeNewTaskRequest() {
-  return useExperiment().takeNewTaskRequest;
+  return useAppContext().takeNewTaskRequest;
 }

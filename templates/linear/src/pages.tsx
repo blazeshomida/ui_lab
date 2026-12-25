@@ -22,7 +22,6 @@ import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item";
 
-import { CustomizeTabs } from "./nav/CustomizeNavigation";
 import {
   appearanceLabels,
   isAppearance,
@@ -30,7 +29,8 @@ import {
   useHideCompleted,
   usePortalContainer,
   useTakeNewTaskRequest,
-} from "./nav/experiment-context";
+} from "./nav/app-context";
+import { CustomizeTabs } from "./nav/CustomizeNavigation";
 import { listLabel, lists, searchTasks, tasksInList } from "./tasks";
 import { newTaskAction, useTasks } from "./use-tasks";
 
