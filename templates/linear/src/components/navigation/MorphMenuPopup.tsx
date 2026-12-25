@@ -193,6 +193,28 @@ export function MorphMenuPopup({
     }
   }, [animate, corner, open, radius, reduceMotion, scope, source]);
 
+  // While open, the surface follows the menu's own size, as when a phone rotates.
+  useLayoutEffect(() => {
+    const popup = scope.current;
+    const content = contentRef.current;
+    const origin = source.current;
+    if (!open || !popup || !content || !origin) return undefined;
+    const openSize = () => ({
+      w: corner === "bottom-center" ? origin.offsetWidth : content.offsetWidth,
+      h: content.offsetHeight,
+    });
+    let last = openSize();
+    const observer = new ResizeObserver(() => {
+      const next = openSize();
+      if (next.w === last.w && next.h === last.h) return;
+      last = next;
+      animate(popup, { "--sw": px(next.w), "--sh": px(next.h) }, instant);
+    });
+    observer.observe(origin);
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [animate, corner, open, scope, source]);
+
   return (
     <Menu.Popup
       ref={scope}
