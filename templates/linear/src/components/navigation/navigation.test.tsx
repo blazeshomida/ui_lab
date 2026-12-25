@@ -53,7 +53,8 @@ describe("reusable navigation composition", () => {
     expect(html).toContain("<main");
     expect(html).toContain("<footer");
     expect(html).toContain('href="/alpha"');
-    expect(html).toContain('href="/delta"');
+    // Delta lives under More, whose menu renders only while open.
+    expect(html).not.toContain('href="/delta"');
     expect(html).toContain("current destination: Delta");
     expect(html).not.toContain('aria-label="Create"');
     expect(html).not.toContain('aria-label="Customize tabs"');

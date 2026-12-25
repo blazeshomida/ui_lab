@@ -172,11 +172,11 @@ def verify_create_and_search(page: Page) -> None:
     expect(page.get_by_label("New task")).to_be_focused()
     add(page, "Plan the week")
 
-    # More holds every destination; Search is under it.
+    # More holds every destination as a link in its menu; Search is under it.
     page.get_by_role("button", name="More").click()
-    menu = page.get_by_role("navigation", name="All destinations")
-    expect(menu.get_by_role("link")).to_have_text(["Inbox", "Today", "Completed", "Search", "Settings"])
-    menu.get_by_role("link", name="Search").click()
+    menu = page.get_by_role("menu", name="All destinations")
+    expect(menu.locator("a[role=menuitem][href]")).to_have_text(["Inbox", "Today", "Completed", "Search", "Settings"])
+    menu.get_by_role("menuitem", name="Search").click()
     page.wait_for_url(BASE + ROUTE + "/search")
     expect(heading(page, "Search")).to_be_visible()
     expect(page.locator('[data-mobile-slot="more"][data-selected="true"]')).to_have_count(1)
@@ -252,17 +252,31 @@ def verify_navigation_composition(page: Page) -> None:
     expect(page.locator('[data-mobile-slot="today"]')).to_have_attribute("data-selected", "true")
 
     more = page.get_by_role("button", name="More")
+    menu = page.get_by_role("menu", name="All destinations")
+    # Back with the menu open closes it and brings the bar back.
     more.click()
-    menu = page.get_by_role("navigation", name="All destinations")
-    expect(menu.get_by_role("link", name="Today")).to_be_focused()
+    expect(menu).to_be_visible()
+    page.go_back()
+    page.wait_for_url(BASE + ROUTE + "/")
+    expect(menu).to_have_count(0)
+    expect(page.locator(".mobile-lab-bar-frame")).to_have_css("opacity", "1")
+    page.go_forward()
+    page.wait_for_url(BASE + ROUTE + "/today")
+
+    # The menu opens on the current destination; arrow keys move on from it.
+    more.click()
+    expect(menu.get_by_role("menuitem", name="Today")).to_be_focused()
+    expect(menu.get_by_role("menuitem", name="Today")).to_have_attribute("aria-current", "page")
+    page.keyboard.press("ArrowDown")
+    expect(menu.get_by_role("menuitem", name="Completed")).to_be_focused()
     page.keyboard.press("Escape")
     expect(more).to_be_focused()
     expect(more).to_have_attribute("aria-expanded", "false")
-    expect(page.locator(".mobile-lab-expanded")).to_have_css("visibility", "hidden")
+    expect(menu).to_have_count(0)
 
     # More's editor commits to the same session preferences used by Settings.
     more.click()
-    page.get_by_role("button", name="Customize tabs").click()
+    page.get_by_role("menuitem", name="Customize tabs").click()
     dialog = page.get_by_role("dialog", name="Customize")
     expect(dialog).to_be_visible()
     search_grip = dialog.get_by_role("button", name="Reorder Search", exact=False)
@@ -278,8 +292,8 @@ def verify_navigation_composition(page: Page) -> None:
     expect(dialog).to_have_count(0)
     expect(more).to_be_focused()
     more.click()
-    expect(menu.get_by_role("link")).to_have_text(["Today", "Search", "Settings"])
-    menu.get_by_role("link", name="Settings").click()
+    expect(menu.locator("a[role=menuitem][href]")).to_have_text(["Today", "Search", "Settings"])
+    menu.get_by_role("menuitem", name="Settings").click()
     page.wait_for_url(BASE + ROUTE + "/settings")
     page.get_by_role("link", name="Customize tabs").click()
     page.wait_for_url(BASE + ROUTE + "/settings/tabs")
@@ -287,7 +301,7 @@ def verify_navigation_composition(page: Page) -> None:
     page.get_by_role("button", name="Reset tabs").click()
     expect(page.get_by_role("button", name="Hide Inbox")).to_be_enabled()
     expect(page.locator('[data-customize-row="inbox"]')).to_have_attribute("data-in-bar", "true")
-    print("Navigation composition: More focus/Escape, scrub, drawer keyboard reorder, hide floor, shared Settings/reset passed", flush=True)
+    print("Navigation composition: scrub, More menu Back/focus/arrows/Escape, drawer keyboard reorder, hide floor, shared Settings/reset passed", flush=True)
 
 
 def verify_home_screen_setup(page: Page) -> None:

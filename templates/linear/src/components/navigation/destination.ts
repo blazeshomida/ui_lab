@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ReactElement } from "react";
 
 import { barSize } from "./navigation-preferences";
 
@@ -23,7 +23,7 @@ export interface NavigationLinkProps extends Pick<
 export type RenderNavigationLink<D extends NavigationDestination> = (
   destination: D,
   props: NavigationLinkProps,
-) => ReactNode;
+) => ReactElement;
 
 export function destinationById<D extends NavigationDestination>(
   destinations: readonly D[],

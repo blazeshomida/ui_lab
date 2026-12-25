@@ -136,6 +136,7 @@ export function TodoNavigation() {
             subscribeToNavigation={subscribeToNavigation}
             renderAction={(control) => <CreateTaskMenu {...control} />}
             Editor={CustomizeSheet}
+            portalContainer={portalContainer}
           />
         }
       >
