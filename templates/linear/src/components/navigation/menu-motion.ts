@@ -44,16 +44,12 @@ export const riseTransition: ValueTransition = { ...growSpring, delay: growDelay
 export const cornerSpring = { ...growSpring, damping: 20 } as const;
 export const cornerGrowTransition: ValueTransition = { ...cornerSpring };
 
-export const surfaceOpen: Transition = {
-  width: pinchTransition,
-  height: riseTransition,
-  borderRadius: riseTransition,
-};
-
-export const surfaceClose: Transition = {
-  width: { duration: 0.42, times: [0, 0.4, 1], ease: ["easeOut", [0.2, 0.9, 0.25, 1]] },
-  height: settleSpring,
-  borderRadius: settleSpring,
+/** Closing More: the width narrows a little and opens back to the bar's (with settleSpring for the rest). */
+export const pinchCloseShare = 0.84;
+export const pinchCloseTransition: ValueTransition = {
+  duration: 0.42,
+  times: [0, 0.4, 1],
+  ease: ["easeOut", [0.2, 0.9, 0.25, 1]],
 };
 
 /** A quicker close for menus that fold back into a small button. */
