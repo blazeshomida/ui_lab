@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 
 import { lists } from "../tasks";
-import { usePortalContainer, useRequestNewTask } from "./experiment-context";
+import { usePortalContainer, useRequestNewTask } from "./app-context";
 
 /** One New task row per list: each opens its list with the field for a new task focused. */
 const listIcons = { inbox: Inbox, today: CalendarDays } as const satisfies Record<ListId, unknown>;

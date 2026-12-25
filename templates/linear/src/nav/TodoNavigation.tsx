@@ -1,5 +1,5 @@
 import type { ListId } from "../tasks";
-import type { Appearance, NewTaskRequest } from "./experiment-context";
+import type { Appearance, NewTaskRequest } from "./app-context";
 
 import { Link, Outlet, useMatches, useRouter } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
@@ -10,10 +10,10 @@ import { Layout } from "@/components/navigation/Layout";
 import { headerBackClass } from "@/components/navigation/styles";
 import { TabBar } from "@/components/navigation/TabBar";
 
+import { AppContext } from "./app-context";
 import { CreateTaskMenu } from "./CreateTaskMenu";
 import { CustomizeSheet } from "./CustomizeNavigation";
 import { destinationForRoute, nestedPageForRoute } from "./destinations";
-import { ExperimentContext } from "./experiment-context";
 import { defaultPreferences, menuDestinations } from "./navigation-preferences";
 import { PageActions } from "./PageActions";
 
@@ -93,7 +93,7 @@ export function TodoNavigation() {
     [router],
   );
   return (
-    <ExperimentContext value={context}>
+    <AppContext value={context}>
       <Layout
         dark={dark}
         portalContainer={portalContainer}
@@ -141,6 +141,6 @@ export function TodoNavigation() {
       >
         <Outlet />
       </Layout>
-    </ExperimentContext>
+    </AppContext>
   );
 }
