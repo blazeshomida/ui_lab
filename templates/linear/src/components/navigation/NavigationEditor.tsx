@@ -27,7 +27,7 @@ import {
   toggleHidden,
   toList,
 } from "./navigation-preferences";
-import { floatingClass, sectionLabelClass } from "./styles";
+import { sectionLabelClass } from "./styles";
 
 /** The labels between sections of the one reorder list. */
 const listBreakClass = cn(
@@ -194,10 +194,8 @@ function SectionInfo({
         side="top"
         align="start"
         sideOffset={6}
-        className={cn(
-          "mobile-lab-hint-popup w-auto max-w-[min(18rem,var(--available-width))] animate-none!",
-          floatingClass,
-        )}
+        // The hint keeps the menus' translucent glass over the solid popover, with one backdrop blur.
+        className="mobile-lab-hint-popup w-auto max-w-[min(18rem,var(--available-width))] border border-border bg-popover/70 text-popover-foreground backdrop-blur-2xl backdrop-saturate-150"
       >
         <PopoverDescription className="text-popover-foreground">
           {sectionHints[section]}

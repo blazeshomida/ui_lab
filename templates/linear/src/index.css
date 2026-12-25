@@ -146,3 +146,12 @@
 @utility focus-outline-inset {
   @apply focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid;
 }
+
+/*
+ * Menus and hints grow out of Base UI's anchor point on the action menus' spring
+ * (--ease-corner-spring, set by Layout) and fade quickly on the way out. With
+ * reduced motion they only fade.
+ */
+@utility popup-grow {
+  @apply origin-(--transform-origin) [transition:scale_750ms_var(--ease-corner-spring),opacity_160ms_ease-out] data-ending-style:scale-50 data-ending-style:opacity-0 data-ending-style:[transition:scale_180ms_cubic-bezier(0.4,0,1,1),opacity_140ms_ease-in] data-starting-style:scale-50 data-starting-style:opacity-0 motion-reduce:[transition:opacity_150ms_ease]! motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100;
+}

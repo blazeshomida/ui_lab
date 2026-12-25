@@ -30,19 +30,6 @@ export const menuContentClass =
 export const sectionLabelClass = "px-3 text-sm text-muted-foreground";
 
 /**
- * The Display menu and the section hints: the translucent glass, growing out
- * of Base UI's anchor point on the action menus' spring and fading quickly on
- * the way out. With reduced motion they only fade.
- */
-export const floatingClass = cn(
-  "mobile-lab-floating origin-(--transform-origin) border border-border bg-popover/70 text-popover-foreground backdrop-blur-2xl backdrop-saturate-150",
-  "[transition:scale_750ms_var(--ease-corner-spring),opacity_160ms_ease-out]",
-  "data-ending-style:scale-50 data-ending-style:opacity-0 data-starting-style:scale-50 data-starting-style:opacity-0",
-  "data-ending-style:[transition:scale_180ms_cubic-bezier(0.4,0,1,1),opacity_140ms_ease-in]",
-  "motion-reduce:[transition:opacity_150ms_ease]! motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100",
-);
-
-/**
  * One of the bar's four slots. Every icon is full strength in both themes, as
  * in Linear; the pill marks the selection. The overrides undo the ghost
  * Button's sizing, fills and ring for More, which shares these classes.
